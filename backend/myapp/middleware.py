@@ -10,7 +10,7 @@
 # ``request.cooler``, and cross-tenant lookups raise HTTP 404.
 
 
-from django.shortcuts import render
+from django.http import JsonResponse
 
 from .models import Membership
 
@@ -119,10 +119,8 @@ class ActiveCoolerMiddleware:
     # ------------------------------------------------------------------
     @staticmethod
     def permission_denied(request, message=None):
-        """404 page used for cross-tenant access attempts."""
-        return render(
-            request,
-            "404.html",
-            {"message": message or "That record does not exist in this cooler workspace."},
+        """404 used for cross-tenant access attempts."""
+        return JsonResponse(
+            {"detail": message or "That record does not exist in this cooler workspace."},
             status=404,
         )
