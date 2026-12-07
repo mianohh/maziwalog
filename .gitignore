@@ -6,15 +6,7 @@ venv/
 
 # Secrets
 .env
-!.env.example
-
-# Django
-backend/db.sqlite3
-backend/staticfiles/
-
-# backend/ is its own git repository with its own history. It is intentionally
-# not tracked here; adding it would stage a gitlink and orphan that history.
-backend/
+.env.local
 
 # Node
 node_modules/
@@ -23,6 +15,9 @@ frontend/dist-ssr/
 
 # Editors / OS
 .vscode/
-.idea/
 .DS_Store
 *.log
+
+backend/db.sqlite3
+backend/.env
+backend/staticfiles/
