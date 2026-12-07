@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+  <!-- Badge: dark surface for use on dark backgrounds -->
+  <rect width="32" height="32" rx="7" fill="#223028"/>
+
+  <!-- Left vertical leg -->
+  <rect x="7" y="7" width="3" height="14" rx="1" fill="#6ee7b7"/>
+
+  <!-- Right vertical leg -->
+  <rect x="22" y="7" width="3" height="14" rx="1" fill="#6ee7b7"/>
+
+  <!-- Left diagonal arm -->
+  <polygon points="7,7 10,7 17,14 14,14" fill="#6ee7b7"/>
+
+  <!-- Right diagonal arm -->
+  <polygon points="25,7 22,7 15,14 18,14" fill="#6ee7b7"/>
+
+  <!-- Milk drop -->
+  <circle cx="16" cy="17.5" r="2.5" fill="#6ee7b7"/>
+  <polygon points="13.6,19 18.4,19 16,24.5" fill="#6ee7b7"/>
+</svg>

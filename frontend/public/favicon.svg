@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
+  <!-- Badge background — forest green, iOS-style corner radius -->
+  <rect width="512" height="512" rx="112" fill="#1a6038"/>
+
+  <!-- ── M mark scaled 16× from the 32px grid ──
+       Original coords × 16, then adjusted for centre.
+       Mark sits in roughly x 112–400, y 112–400.
+  ─────────────────────────────────────────────── -->
+
+  <!-- Left vertical leg: x=112, y=112, w=48, h=224 -->
+  <rect x="112" y="112" width="48" height="224" rx="16" fill="white"/>
+
+  <!-- Right vertical leg: x=352, y=112, w=48, h=224 -->
+  <rect x="352" y="112" width="48" height="224" rx="16" fill="white"/>
+
+  <!-- Left diagonal arm: top-left → centre valley -->
+  <!-- Points scaled: (112,112)(160,112)(272,224)(224,224) -->
+  <polygon points="112,112 160,112 272,224 224,224" fill="white"/>
+
+  <!-- Right diagonal arm (mirror): top-right → centre valley -->
+  <!-- Points: (400,112)(352,112)(240,224)(288,224) -->
+  <polygon points="400,112 352,112 240,224 288,224" fill="white"/>
+
+  <!-- Milk drop body: circle centred at (256,280), r=40 -->
+  <circle cx="256" cy="280" r="40" fill="white"/>
+
+  <!-- Milk drop tail: triangle from (217,304)(295,304)(256,392) -->
+  <polygon points="217,304 295,304 256,392" fill="white"/>
+</svg>

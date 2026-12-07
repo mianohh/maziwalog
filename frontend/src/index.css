@@ -1,0 +1,241 @@
+/*
+  MaziwaLog — Fluid liquid cream theme
+  Layered warm shadows · Organic surfaces · Spring motion · DM Sans + DM Mono
+*/
+
+:root {
+  /* ── Brand greens ── */
+  --ml-pine:        #1A3328;
+  --ml-forest:      #1F3D2E;
+  --ml-emerald:     #1A5C3A;
+  --ml-jade:        #22865A;
+  --ml-sage:        #3BAA72;
+  --ml-mint:        #D6F5E6;
+
+  /* Emerald scale for landing dark sections */
+  --emerald-950: #022c22;
+  --emerald-900: #064e3b;
+  --emerald-800: #065f46;
+  --emerald-700: #047857;
+  --emerald-600: #059669;
+  --emerald-500: #10b981;
+  --emerald-400: #34d399;
+  --emerald-300: #6ee7b7;
+  --emerald-200: #a7f3d0;
+  --emerald-100: #d1fae5;
+  --emerald-50:  #ecfdf5;
+
+  /* ── Cream palette — the liquid ivory base ── */
+  --cream-50:    #FEFCF7;   /* page bg — warm parchment */
+  --cream-100:   #FDF8EF;   /* alt surface */
+  --cream-150:   #F9F2E5;   /* hover state bg */
+  --cream-200:   #F3EADA;   /* raised dividers */
+  --cream-300:   #E6D9C5;   /* borders */
+  --cream-400:   #D4C4AC;   /* strong borders / mid shadow */
+  --cream-500:   #B8A48C;   /* muted icons */
+
+  /* ── Warm ink ── */
+  --ink-900:  #1C1309;
+  --ink-800:  #2B2015;
+  --ink-700:  #3A2F20;
+  --ink-600:  #58493A;
+  --ink-500:  #796858;
+  --ink-400:  #9C8B7A;
+  --ink-300:  #C2B4A4;
+
+  /* ── Status ── */
+  --ml-ok-bg:    #ECFDF5; --ml-ok-fg:   #14532D; --ml-ok-bd:   #6EE7B7;
+  --ml-warn-bg:  #FFFBEB; --ml-warn-fg: #78350F; --ml-warn-bd: #FCD34D;
+  --ml-err-bg:   #FFF1F0; --ml-err-fg:  #991B1B; --ml-err-bd:  #FECACA;
+  --ml-info-bg:  #EFF6FF; --ml-info-fg: #1E40AF; --ml-info-bd: #BFDBFE;
+
+  /* ── Semantic ── */
+  --bg:          var(--cream-50);
+  --surface:     #FFFEF9;
+  --surface-alt: var(--cream-100);
+
+  --border:      var(--cream-300);
+  --border-mid:  var(--cream-400);
+  --border-soft: var(--cream-200);
+
+  --ink:         var(--ink-800);
+  --ink-muted:   var(--ink-700);
+  --ink-subtle:  var(--ink-600);
+  --ink-faint:   var(--ink-400);
+
+  --brand:        var(--ml-emerald);
+  --brand-dark:   var(--ml-jade);
+  --brand-light:  var(--ml-sage);
+  --brand-fg:     #fff;
+  --brand-soft:   #EBF7F1;
+  --brand-muted:  #D4EEE3;
+  --brand-border: #A4D9C0;
+
+  --success: var(--ml-ok-fg);  --success-soft: var(--ml-ok-bg);  --success-border: var(--ml-ok-bd);
+  --danger:  var(--ml-err-fg); --danger-soft:  var(--ml-err-bg); --danger-border:  var(--ml-err-bd);
+  --warning: var(--ml-warn-fg);--warning-soft: var(--ml-warn-bg);--warning-border: var(--ml-warn-bd);
+  --info:    var(--ml-info-fg);--info-soft:    var(--ml-info-bg);--info-border:    var(--ml-info-bd);
+
+  /* Landing page vars */
+  --obsidian: #0d1a12;
+  --white:    #ffffff;
+
+  /* ── Typography ── */
+  --font:    "DM Sans",  system-ui, -apple-system, sans-serif;
+  --display: "DM Sans",  system-ui, -apple-system, sans-serif;
+  --mono:    "DM Mono",  "JetBrains Mono", ui-monospace, monospace;
+
+  /* ── Radii — generously rounded for liquid feel ── */
+  --r-xs:   4px;
+  --r-sm:   8px;
+  --r-md:   12px;
+  --r-lg:   16px;
+  --r-xl:   22px;
+  --r-2xl:  28px;
+  --r-full: 9999px;
+
+  /* ═══════════════════════════════════════════════
+     FLUID SHADOW SYSTEM
+     Neumorphic-inspired: each surface casts both a
+     highlight (top-left) and a shadow (bottom-right)
+     using warm-tinted values.
+     ═══════════════════════════════════════════════ */
+
+  /* Ambient page shadow — the lightest layer */
+  --shadow-xs:
+    0 1px 2px rgba(90,55,10,.04);
+
+  /* Card resting state */
+  --shadow-sm:
+    0 2px 6px  rgba(90,55,10,.06),
+    0 1px 2px  rgba(90,55,10,.04);
+
+  /* Card hover / focus — lifts off the page */
+  --shadow-md:
+    0 6px 16px  rgba(90,55,10,.08),
+    0 2px 4px   rgba(90,55,10,.05),
+    inset 0 1px 0 rgba(255,255,255,.70);
+
+  /* Elevated panels / modals */
+  --shadow-lg:
+    0 12px 32px rgba(90,55,10,.10),
+    0 4px  8px  rgba(90,55,10,.06),
+    inset 0 1px 0 rgba(255,255,255,.60);
+
+  /* Floating / sidebar */
+  --shadow-xl:
+    0 24px 56px rgba(90,55,10,.13),
+    0 6px  14px rgba(90,55,10,.07),
+    inset 0 1px 0 rgba(255,255,255,.55);
+
+  /* ── Neumorphic press shadow (used on interactive cards) ── */
+  --shadow-inset:
+    inset 2px 2px 6px rgba(90,55,10,.10),
+    inset -2px -2px 6px rgba(255,255,255,.75);
+
+  /* ── Glass surface treatment ── */
+  --glass-bg:     rgba(255, 253, 248, 0.72);
+  --glass-border: rgba(255, 255, 255, 0.55);
+  --glass-blur:   blur(18px) saturate(1.4);
+
+  /* ── Motion ── */
+  --ease:        180ms ease;
+  --ease-out:    220ms cubic-bezier(0.0, 0.0, 0.2, 1);
+  --ease-spring: 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-bounce: 400ms cubic-bezier(0.68, -0.4, 0.27, 1.55);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  scrollbar-color: var(--cream-400) var(--cream-100);
+  scrollbar-width: thin;
+}
+
+/* ── The page background: not flat ivory but a living warm mesh ── */
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.6;
+  color: var(--ink);
+  background-color: var(--cream-50);
+  /* Organic mesh gradient — subtle so it doesn't compete with content */
+  background-image:
+    radial-gradient(ellipse 80% 60% at 10% 0%,  rgba(59,170,114,.07) 0%, transparent 55%),
+    radial-gradient(ellipse 60% 50% at 90% 100%, rgba(212,196,172,.25) 0%, transparent 55%),
+    radial-gradient(ellipse 50% 40% at 50% 50%,  rgba(254,252,247,.90) 0%, transparent 100%);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+#root { min-height: 100vh; }
+
+button, input, select, textarea { font: inherit; }
+button, a, select { -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+a { color: inherit; text-decoration: none; }
+img, svg { display: block; }
+
+h1, h2, h3, h4, h5 {
+  font-family: var(--display);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.018em;
+  color: var(--ink);
+}
+p { line-height: 1.65; }
+
+::selection { background: var(--brand-muted); color: var(--ml-emerald); }
+
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+
+.num-mono, .ml-numeric, .ml-currency, .ml-volume {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 0.9s linear infinite; }
+
+@keyframes ml-fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes ml-pulse {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: .45; }
+}
+@keyframes ml-scale-in {
+  from { opacity: 0; transform: scale(.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes ml-float {
+  0%, 100% { transform: translateY(0px); }
+  50%       { transform: translateY(-6px); }
+}
+
+.ml-fade-up  { animation: ml-fade-up  0.44s var(--ease-spring) both; }
+.ml-scale-in { animation: ml-scale-in 0.38s var(--ease-spring) both; }
+.ml-delay-1  { animation-delay: .08s; }
+.ml-delay-2  { animation-delay: .16s; }
+.ml-delay-3  { animation-delay: .24s; }
+.ml-delay-4  { animation-delay: .32s; }
+.ml-delay-5  { animation-delay: .40s; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}

@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Secrets
+.env
+!.env.example
+
+# Django
+backend/db.sqlite3
+backend/staticfiles/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/dist-ssr/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+*.log

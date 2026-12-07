@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#F3F0EA"/>
+  <g transform="translate(84 74)">
+    <rect x="13" y="2" width="6" height="4" fill="#1C211E"/>
+    <path d="M10 6h12v4H10z" fill="#1C211E"/>
+    <path d="M10 10h12v18a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2z" fill="#1E5C3F"/>
+    <path d="M10 18h12v3H10z" fill="#F3F0EA"/>
+  </g>
+  <text x="126" y="102" fill="#1C211E" font-family="Fraunces, Georgia, serif" font-size="29" font-weight="560" letter-spacing="-0.8">MaziwaLog</text>
+  <text x="126" y="126" fill="#5C6560" font-family="Figtree, Arial, sans-serif" font-size="14">Ol Kalou Collection Centre · Nyandarua County</text>
+  <text x="84" y="278" fill="#1C211E" font-family="Fraunces, Georgia, serif" font-size="64" font-weight="560" letter-spacing="-1.7">Milk intake, shop credit,</text>
+  <text x="84" y="356" fill="#1C211E" font-family="Fraunces, Georgia, serif" font-size="64" font-weight="560" letter-spacing="-1.7">and the payout receipt.</text>
+  <text x="84" y="426" fill="#5C6560" font-family="Figtree, Arial, sans-serif" font-size="24">For Kenyan dairy coolers.</text>
+  <path d="M84 500h1032" stroke="#1E5C3F" stroke-width="2"/>
+</svg>

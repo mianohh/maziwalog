@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+  <!-- Badge: forest green, rounded square -->
+  <rect width="32" height="32" rx="7" fill="#1a6038"/>
+
+  <!-- ── M mark ─────────────────────────────────
+       Grid: 32×32. Mark inset: x 7–25, y 7–25.
+       Stroke weight: 3 px.
+  ──────────────────────────────────────────── -->
+
+  <!-- Left vertical leg -->
+  <rect x="7" y="7" width="3" height="14" rx="1" fill="white"/>
+
+  <!-- Right vertical leg -->
+  <rect x="22" y="7" width="3" height="14" rx="1" fill="white"/>
+
+  <!-- Left diagonal arm: top of left leg → centre valley -->
+  <polygon points="7,7 10,7 17,14 14,14" fill="white"/>
+
+  <!-- Right diagonal arm: top of right leg → centre valley (mirror) -->
+  <polygon points="25,7 22,7 15,14 18,14" fill="white"/>
+
+  <!-- ── Milk drop ───────────────────────────────
+       Sits in the valley below the M.
+       Circle body + downward-pointing teardrop tail.
+  ──────────────────────────────────────────── -->
+  <circle cx="16" cy="17.5" r="2.5" fill="white"/>
+  <polygon points="13.6,19 18.4,19 16,24.5" fill="white"/>
+</svg>
