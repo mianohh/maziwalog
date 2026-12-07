@@ -17,7 +17,6 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { useAuth } from "../auth/useAuth";
 import BrandLockup from "./BrandLockup";
 
-/* Map routes → page titles shown in the topbar breadcrumb */
 const routeLabels = {
   "/app":             "Dashboard",
   "/app/intake":      "Milk Intake",
@@ -29,7 +28,6 @@ const routeLabels = {
   "/app/farmer":      "My Milk",
 };
 
-/* Sidebar nav item with icon */
 function SideNavItem({ to, end, label, Icon, onClick }) {
   return (
     <NavLink
@@ -60,7 +58,6 @@ export default function AppLayout() {
   const isClerk  = user.role === "CLERK";
   const canManage = !isFarmer && !isClerk;
 
-  /* Nav items grouped by section — mirrors Django sidebar sections */
   const opsItems = [
     ...(canManage  ? [{ to: "/app",          label: "Dashboard",   Icon: LayoutGrid,     end: true }] : []),
     { to: "/app/intake",   label: "Milk Intake", Icon: ClipboardList },

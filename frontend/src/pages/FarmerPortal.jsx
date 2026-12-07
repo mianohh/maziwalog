@@ -1,35 +1,33 @@
 import { ArrowDownToLine, ArrowUpRight, CheckCircle2, Clock3, Droplets, Milk, Wallet } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EmptyState, ErrorState, InlineAlert, LoadingState, PageHeader, Panel, StatusPill } from "../components/ui";
 import { createStkPush, getFarmerPortal, getPaymentStatus } from "../services/api";
+import { useWorkspaceId } from "../services/queryKeys";
 import { formatDate, formatKES, formatLitres } from "../services/formatters";
 
 export default function FarmerPortal() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
   const [paymentError, setPaymentError] = useState("");
   const [notice, setNotice] = useState("");
-  const [phone, setPhone] = useState("");
-  const [amount, setAmount] = useState("");
-  const [startingPayment, setStartingPayment] = useState(false);
+  const [phone, setPhone] = useState(null);
+  const [amount, setAmount] = useState(null);
   const [payment, setPayment] = useState(null);
 
-  const load = useCallback(async () => {
-    try {
-      const portal = await getFarmerPortal();
-      setData(portal);
-      setPhone((current) => current || portal.farmer.phone_number);
-      setAmount((current) => current || String(Math.floor(Number(portal.summary.unpaid_credit_kes))));
-      setError("");
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const portalQuery = useQuery({
+    queryKey: ["farmer-portal", workspaceId],
+    queryFn: getFarmerPortal,
+  });
 
-  useEffect(() => { void Promise.resolve().then(load); }, [load]);
+  const startPayment = useMutation({
+    mutationFn: createStkPush,
+    onSuccess: (result) => {
+      setPayment(result);
+      setNotice("Payment prompt sent. Enter your M-Pesa PIN on your phone.");
+    },
+    onError: (requestError) => setPaymentError(requestError.message),
+  });
 
   const checkoutRequestId = payment?.checkout_request_id;
   useEffect(() => {
@@ -45,7 +43,7 @@ export default function FarmerPortal() {
         setPayment(status);
         if (status.status === "SUCCESS") {
           setNotice("Payment confirmed. Your balance will reflect the repayment.");
-          await load();
+          queryClient.invalidateQueries({ queryKey: ["farmer-portal", workspaceId] });
         } else if (status.status === "PENDING" && attempts < 45) {
           attempts += 1;
           timer = window.setTimeout(poll, 4000);
@@ -60,26 +58,12 @@ export default function FarmerPortal() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [checkoutRequestId, payment?.status, load]);
+  }, [checkoutRequestId, payment?.status, queryClient, workspaceId]);
 
-  async function startPayment(event) {
-    event.preventDefault();
-    setStartingPayment(true);
-    setPaymentError("");
-    setNotice("");
-    try {
-      const result = await createStkPush({ phone, amount: String(amount) });
-      setPayment(result);
-      setNotice("Payment prompt sent. Enter your M-Pesa PIN on your phone.");
-    } catch (requestError) {
-      setPaymentError(requestError.message);
-    } finally {
-      setStartingPayment(false);
-    }
-  }
+  if (portalQuery.isPending) return <LoadingState label="Loading your farmer portal…" />;
+  if (portalQuery.error) return <ErrorState error={portalQuery.error.message} onRetry={() => portalQuery.refetch()} />;
 
-  if (loading) return <LoadingState label="Loading your farmer portal…" />;
-  if (error) return <ErrorState error={error} onRetry={() => { setLoading(true); setError(""); load(); }} />;
+  const data = portalQuery.data;
   if (!data) return null;
 
   const summary = data.summary;
@@ -104,11 +88,11 @@ export default function FarmerPortal() {
         </div>
         <div className="page-stack">
           <Panel title="Pay store credit" description="Request a secure M-Pesa prompt to repay your cooperative balance.">
-            <form className="form-stack" onSubmit={startPayment}>
-              <label className="field-label" htmlFor="phone">M-Pesa number</label><input id="phone" type="tel" inputMode="tel" value={phone} onChange={(event) => setPhone(event.target.value)} required />
-              <label className="field-label" htmlFor="amount">Amount (KES)</label><input id="amount" type="number" min="1" max="70000" step="1" value={amount} onChange={(event) => setAmount(event.target.value)} required />
+            <form className="form-stack" onSubmit={(event) => { event.preventDefault(); setPaymentError(""); setNotice(""); startPayment.mutate({ phone, amount: String(amount) }); }}>
+              <label className="field-label" htmlFor="phone">M-Pesa number</label><input id="phone" type="tel" inputMode="tel"               value={phone ?? data.farmer.phone_number} onChange={(event) => setPhone(event.target.value)} required />
+              <label className="field-label" htmlFor="amount">Amount (KES)</label><input id="amount" type="number" min="1" max="70000" step="1"               value={amount ?? String(Math.floor(Number(summary.unpaid_credit_kes)))} onChange={(event) => setAmount(event.target.value)} required />
               <p className="form-help">Outstanding credit: {formatKES(summary.unpaid_credit_kes)}. You’ll approve the transaction on your phone.</p>
-              <button className="button button-primary button-wide" type="submit" disabled={startingPayment || !Number(amount)}><ArrowUpRight size={16} />{startingPayment ? "Sending prompt…" : "Request payment prompt"}</button>
+              <button className="button button-primary button-wide" type="submit" disabled={startPayment.isPending || !Number(amount)}><ArrowUpRight size={16} />{startPayment.isPending ? "Sending prompt…" : "Request payment prompt"}</button>
             </form>
             {payment && <div className={`payment-status status-${payment.status?.toLowerCase()}`}><span className="payment-status-icon">{payment.status === "SUCCESS" ? <CheckCircle2 size={18} /> : <Clock3 size={18} />}</span><span><b>{payment.status_display || payment.status}</b><small>{payment.status === "PENDING" ? "Waiting for confirmation from M-Pesa…" : payment.mpesa_receipt_number || payment.result_desc || payment.checkout_request_id}</small></span><StatusPill value={payment.status} /></div>}
           </Panel>
@@ -117,7 +101,7 @@ export default function FarmerPortal() {
           </Panel>
           <Panel title="Account details">
             <div className="account-details"><span>Member number</span><b>{data.farmer.member_number}</b><span>Phone number</span><b>{data.farmer.phone_number}</b></div>
-            <button className="button button-outline button-wide" onClick={() => { setLoading(true); load(); }}><ArrowDownToLine size={15} /> Refresh account</button>
+            <button className="button button-outline button-wide" onClick={() => portalQuery.refetch()}><ArrowDownToLine size={15} /> Refresh account</button>
           </Panel>
         </div>
       </div>

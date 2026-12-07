@@ -47,6 +47,48 @@ export function LoadingState({ label = "Loading your records…" }) {
   return <div className="state-card"><LoaderCircle className="spin" size={22} /><span>{label}</span></div>;
 }
 
+/**
+ * Shaped placeholders for data that is still on its way.
+ *
+ * A spinner hides the layout, so the page jumps once the rows land. These
+ * reserve the space instead, which reads as faster even when the request
+ * takes exactly as long.
+ */
+export function Skeleton({ className = "", style }) {
+  return <span className={`skeleton ${className}`} style={style} aria-hidden="true" />;
+}
+
+export function StatSkeleton({ count = 4, className = "" }) {
+  return (
+    <div className={`stats-grid ${className}`} aria-hidden="true">
+      {Array.from({ length: count }, (_, index) => (
+        <div className="stat-card skeleton-card" key={index}>
+          <Skeleton className="skeleton-icon" />
+          <div className="skeleton-copy">
+            <Skeleton className="skeleton-label" />
+            <Skeleton className="skeleton-value" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function TableSkeleton({ rows = 6, columns = 4, label = "Loading records…" }) {
+  return (
+    <div className="skeleton-table" role="status">
+      <span className="sr-only">{label}</span>
+      {Array.from({ length: rows }, (_, row) => (
+        <div className="skeleton-row" key={row}>
+          {Array.from({ length: columns }, (_, column) => (
+            <Skeleton key={column} />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ErrorState({ error, onRetry }) {
   return (
     <div className="state-card state-error" role="alert">

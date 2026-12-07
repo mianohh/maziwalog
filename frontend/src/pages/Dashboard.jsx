@@ -1,24 +1,17 @@
 import { Droplets, Milk } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { EmptyState, ErrorState, LoadingState, PageHeader, Panel, StatCard } from "../components/ui";
+import { useQuery } from "@tanstack/react-query";
+import { EmptyState, ErrorState, PageHeader, Panel, StatCard, StatSkeleton, TableSkeleton } from "../components/ui";
 import { getDashboard } from "../services/api";
+import { useWorkspaceId } from "../services/queryKeys";
 import { formatDate, formatKES, formatLitres } from "../services/formatters";
 
 export default function Dashboard() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState("");
-
-  const load = useCallback(async () => {
-    try {
-      setData(await getDashboard());
-      setError("");
-    } catch (requestError) {
-      setError(requestError.message);
-    }
-  }, []);
-
-  useEffect(() => { void Promise.resolve().then(load); }, [load]);
+  const workspaceId = useWorkspaceId();
+  const { data, error, isPending, refetch } = useQuery({
+    queryKey: ["dashboard", workspaceId],
+    queryFn: getDashboard,
+  });
 
   return (
     <div className="page-stack">
@@ -27,8 +20,17 @@ export default function Dashboard() {
         description={data ? `Milk recorded for ${formatDate(data.today)}.` : "Accepted litres, rejected litres, and the day’s sheet."}
         actions={<Link className="button button-primary" to="/app/intake"><Milk size={16} />Record intake</Link>}
       />
-      {error && <ErrorState error={error} onRetry={() => { setError(""); load(); }} />}
-      {!data && !error ? <LoadingState /> : data && (
+      {error && <ErrorState error={error.message} onRetry={() => refetch()} />}
+      {isPending ? (
+        <>
+          <StatSkeleton />
+          <div className="dashboard-ledger-layout">
+            <Panel title="Today’s milk sheet" description="One row per member and collection session.">
+              <TableSkeleton rows={5} columns={5} label="Loading today’s milk sheet…" />
+            </Panel>
+          </div>
+        </>
+      ) : data && (
         <>
           <div className="stats-grid">
             <StatCard icon={Droplets} label="Accepted today" value={formatLitres(data.stats.litres_today)} />

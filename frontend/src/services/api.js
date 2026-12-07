@@ -150,8 +150,22 @@ export function getDashboard() {
   return apiRequest("/dashboard/");
 }
 
-export function getFarmers() {
-  return apiRequest("/farmers/");
+/**
+ * Fetch the farmer register.
+ *
+ * Called with no arguments it returns the whole list as a plain array, which
+ * is what the intake, credit and payment pickers need for their dropdowns.
+ * Passing ``page`` switches the endpoint to a paged envelope
+ * (``{total, active_total, count, page, next, previous, results}``) with
+ * optional server-side ``search`` — that is what the register uses so it never
+ * downloads members it will not render.
+ */
+export function getFarmers(params) {
+  const entries = Object.entries(params || {}).filter(
+    ([, value]) => value !== undefined && value !== null && value !== "",
+  );
+  const query = new URLSearchParams(entries).toString();
+  return apiRequest(`/farmers/${query ? `?${query}` : ""}`);
 }
 
 export function createFarmer(data) {
@@ -178,6 +192,10 @@ export function createCredit(data) {
 export function getStatements(year, month) {
   const query = new URLSearchParams({ year, month });
   return apiRequest(`/statements/?${query}`);
+}
+
+export function getStatementDetail(id) {
+  return apiRequest(`/statements/${id}/detail/`);
 }
 
 export function generateStatements(year, month) {

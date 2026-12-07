@@ -1,9 +1,11 @@
 import { AlertTriangle, Check, Milk, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth/useAuth";
 import { ReceiptPreview } from "../components/PrintDocuments";
-import { ErrorState, InlineAlert, LoadingState, PageHeader, Panel } from "../components/ui";
+import { ErrorState, InlineAlert, PageHeader, Panel, TableSkeleton } from "../components/ui";
 import { createIntake, getFarmers, getIntakes } from "../services/api";
+import { useWorkspaceId } from "../services/queryKeys";
 import { formatDate, formatLitres } from "../services/formatters";
 
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -18,52 +20,29 @@ const emptyForm = () => ({
 
 export default function Intake() {
   const { user } = useAuth();
-  const [farmers, setFarmers] = useState([]);
-  const [entries, setEntries] = useState([]);
+  const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState(emptyForm);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState(null);
   const workspaces = user.coolers || user.memberships?.map((membership) => membership.cooler) || [];
   const cooler = workspaces.find((workspace) => String(workspace.id) === String(user.active_cooler_id));
 
-  const load = useCallback(async (date) => {
-    try {
-      const [farmerRows, intakeRows] = await Promise.all([
-        getFarmers(),
-        getIntakes(date ? { date } : {}),
-      ]);
-      setFarmers(farmerRows);
-      setEntries(intakeRows);
-      setError("");
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // The register does not depend on the collection date, so it keeps its own
+  // key: picking another day refetches only that day's ledger.
+  const farmersQuery = useQuery({
+    queryKey: ["farmers", "picker", workspaceId],
+    queryFn: getFarmers,
+  });
+  const ledgerQuery = useQuery({
+    queryKey: ["intakes", workspaceId, form.collection_date],
+    queryFn: () => getIntakes({ date: form.collection_date }),
+  });
 
-  useEffect(() => { void Promise.resolve().then(() => load(form.collection_date)); }, [form.collection_date, load]);
-
-  function update(event) {
-    const { name, value } = event.target;
-    if (name === "collection_date") setLoading(true);
-    setForm((current) => ({ ...current, [name]: value }));
-  }
-
-  async function submit(event) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      const created = await createIntake({
-        ...form,
-        accepted_litres: form.accepted_litres,
-        rejected_litres: form.rejected_litres || "0",
-      });
+  const recordIntake = useMutation({
+    mutationFn: createIntake,
+    onSuccess: async (created) => {
       setReceipt({ record: created, reprint: false });
       setNotice("Milk delivery recorded in the ledger.");
       setForm((current) => ({
@@ -71,13 +50,36 @@ export default function Intake() {
         collection_date: current.collection_date,
         session: current.session === "MORNING" ? "EVENING" : "MORNING",
       }));
-      setLoading(true);
-      await load(form.collection_date);
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setSaving(false);
-    }
+      await queryClient.invalidateQueries({ queryKey: ["intakes", workspaceId] });
+    },
+    onError: (requestError) => setError(requestError.message),
+  });
+
+  const farmers = farmersQuery.data || [];
+  const entries = ledgerQuery.data || [];
+  const queryError = farmersQuery.error?.message || ledgerQuery.error?.message;
+  const saving = recordIntake.isPending;
+
+  function update(event) {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    setError("");
+    setNotice("");
+    recordIntake.mutate({
+      ...form,
+      accepted_litres: form.accepted_litres,
+      rejected_litres: form.rejected_litres || "0",
+    });
+  }
+
+  function retry() {
+    setError("");
+    farmersQuery.refetch();
+    ledgerQuery.refetch();
   }
 
   const acceptedTotal = entries.reduce((sum, row) => sum + Number(row.accepted_litres), 0);
@@ -86,7 +88,8 @@ export default function Intake() {
   return (
     <div className="page-stack">
       <PageHeader eyebrow="Collection ledger" title="Milk intake" description="Record each farmer delivery as it arrives at the collection point." />
-      {error && <ErrorState error={error} onRetry={() => { setLoading(true); setError(""); load(form.collection_date); }} />}
+      {error && <ErrorState error={error} onRetry={() => setError("")} />}
+      {!error && queryError && <ErrorState error={queryError} onRetry={retry} />}
       {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
       {receipt && <ReceiptPreview kind="slip" record={receipt.record} cooler={cooler} reprint={receipt.reprint} onClose={() => setReceipt(null)} />}
       <div className="intake-layout">
@@ -113,7 +116,7 @@ export default function Intake() {
             <button className="button button-primary button-wide" type="submit" disabled={saving || !farmers.length}>
               <Check size={16} /> {saving ? "Saving delivery…" : "Save delivery"}
             </button>
-            {!farmers.length && !loading && <p className="form-help">Register a farmer before recording an intake.</p>}
+            {!farmers.length && !farmersQuery.isPending && <p className="form-help">Register a farmer before recording an intake.</p>}
           </form>
         </Panel>
 
@@ -122,8 +125,8 @@ export default function Intake() {
             <div className="mini-metric"><span>Accepted today</span><strong>{formatLitres(acceptedTotal)}</strong><Milk size={18} /></div>
             <div className="mini-metric"><span>Rejected today</span><strong>{formatLitres(rejectedTotal)}</strong><AlertTriangle size={18} /></div>
           </div>
-          <Panel title="Daily ledger" description={`Deliveries for ${formatDate(form.collection_date)}`} action={<button className="icon-button" onClick={() => { setLoading(true); load(form.collection_date); }} aria-label="Refresh ledger"><RefreshCw size={16} /></button>}>
-            {loading ? <LoadingState label="Loading intake ledger…" /> : entries.length ? (
+          <Panel title="Daily ledger" description={`Deliveries for ${formatDate(form.collection_date)}`} action={<button className="icon-button" onClick={() => ledgerQuery.refetch()} aria-label="Refresh ledger"><RefreshCw size={16} /></button>}>
+            {ledgerQuery.isPending ? <TableSkeleton rows={6} columns={6} label="Loading intake ledger…" /> : entries.length ? (
               <div className="table-scroll">
                 <table className="data-table intake-table">
                   <thead><tr><th>Farmer</th><th>Session</th><th className="number">Accepted</th><th className="number">Rejected</th><th>Recorded by</th><th /></tr></thead>

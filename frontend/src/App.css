@@ -872,6 +872,12 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
 }
 .filter-panel-row .period-picker { padding: 14px 20px; }
 
+/* ── Paged register ── */
+.panel-load-more {
+  display: flex; justify-content: center;
+  padding: 2px 20px 16px;
+}
+
 /* ── Table — warm canvas thead with glass rows ── */
 .table-scroll { width: 100%; overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--cream-300) transparent; }
 
@@ -934,6 +940,33 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
 .empty-state     { padding: 36px 18px; text-align: center; background: linear-gradient(to bottom, rgba(255,253,248,.55), var(--cream-50)); }
 .empty-state p   { font-size: 13.5px; color: var(--ink-subtle); line-height: 1.65; }
 .empty-state .button { margin-top: 14px; }
+
+/* ── Skeletons ── */
+.skeleton {
+  display: block;
+  background: linear-gradient(90deg, var(--cream-100) 25%, rgba(255,255,255,.9) 37%, var(--cream-100) 63%);
+  background-size: 400% 100%;
+  border-radius: var(--r-sm);
+  animation: skeleton-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-shimmer {
+  0%   { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
+.skeleton-card  { align-items: center; }
+.skeleton-card:hover { transform: none; box-shadow: var(--shadow-sm); }
+.skeleton-icon  { width: 36px; height: 36px; border-radius: var(--r-md); flex-shrink: 0; }
+.skeleton-copy  { display: flex; flex-direction: column; gap: 9px; flex: 1; min-width: 0; }
+.skeleton-label { width: 58%; height: 10px; }
+.skeleton-value { width: 72%; height: 17px; }
+
+.skeleton-table { display: flex; flex-direction: column; gap: 15px; padding: 8px 0; }
+.skeleton-row   { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 18px; }
+.skeleton-row .skeleton { height: 12px; }
 
 /* ── Search control ── */
 .search-control {

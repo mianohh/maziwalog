@@ -1,9 +1,11 @@
 import { ArrowDownLeft, Boxes, CircleDollarSign, Plus } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "../auth/useAuth";
 import { ReceiptPreview } from "../components/PrintDocuments";
-import { EmptyState, ErrorState, InlineAlert, LoadingState, PageHeader, Panel } from "../components/ui";
+import { EmptyState, ErrorState, InlineAlert, PageHeader, Panel, TableSkeleton } from "../components/ui";
 import { createCredit, getCredits, getFarmers } from "../services/api";
+import { useWorkspaceId } from "../services/queryKeys";
 import { formatDate, formatKES } from "../services/formatters";
 
 const today = () => new Date().toLocaleDateString("en-CA");
@@ -11,33 +13,52 @@ const emptyForm = () => ({ member_number: "", item_name: "", quantity: "1", unit
 
 export default function Credits() {
   const { user } = useAuth();
-  const [farmers, setFarmers] = useState([]);
-  const [credits, setCredits] = useState([]);
-  const [total, setTotal] = useState("0");
+  const workspaceId = useWorkspaceId();
+  const queryClient = useQueryClient();
   const [form, setForm] = useState(emptyForm);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState(null);
   const workspaces = user.coolers || user.memberships?.map((membership) => membership.cooler) || [];
   const cooler = workspaces.find((workspace) => String(workspace.id) === String(user.active_cooler_id));
 
-  const load = useCallback(async () => {
-    try {
-      const [farmerRows, creditData] = await Promise.all([getFarmers(), getCredits()]);
-      setFarmers(farmerRows.filter((farmer) => farmer.is_active));
-      setCredits(creditData.transactions);
-      setTotal(creditData.total_kes);
-      setError("");
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // Shared with Intake, Payments and the register, so switching between those
+  // pages reuses one response instead of refetching the register each time.
+  const farmersQuery = useQuery({
+    queryKey: ["farmers", "picker", workspaceId],
+    queryFn: getFarmers,
+  });
+  const creditsQuery = useQuery({
+    queryKey: ["credits", workspaceId],
+    queryFn: getCredits,
+  });
 
-  useEffect(() => { void Promise.resolve().then(load); }, [load]);
+  const recordCredit = useMutation({
+    mutationFn: createCredit,
+    onSuccess: (credit) => {
+      // Written straight into the cache: the ledger updates without waiting
+      // on a follow-up GET.
+      queryClient.setQueryData(["credits", workspaceId], (current) => ({
+        ...current,
+        transactions: [credit, ...(current?.transactions || [])],
+        total_kes: String(Number(current?.total_kes || 0) + Number(credit.total_amount_kes)),
+      }));
+      setReceipt({
+        record: credit,
+        shopBalance: credit.shop_balance_kes,
+        reprint: false,
+      });
+      setForm(emptyForm());
+      setNotice(`KES ${Number(credit.total_amount_kes).toLocaleString("en-KE")} credit recorded.`);
+    },
+    onError: (requestError) => setError(requestError.message),
+  });
+
+  const farmers = (farmersQuery.data || []).filter((farmer) => farmer.is_active);
+  const credits = creditsQuery.data?.transactions || [];
+  const total = creditsQuery.data?.total_kes || "0";
+  const queryError = farmersQuery.error?.message || creditsQuery.error?.message;
+  const saving = recordCredit.isPending;
 
   const calculatedTotal = useMemo(
     () => Number(form.quantity || 0) * Number(form.unit_price_kes || 0),
@@ -45,36 +66,28 @@ export default function Credits() {
   );
 
   function update(event) {
-    setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
   }
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault();
-    setSaving(true);
     setError("");
     setNotice("");
-    try {
-      const credit = await createCredit(form);
-      setReceipt({
-        record: credit,
-        shopBalance: credit.shop_balance_kes,
-        reprint: false,
-      });
-      setCredits((current) => [credit, ...current]);
-      setTotal((current) => String(Number(current) + Number(credit.total_amount_kes)));
-      setForm(emptyForm());
-      setNotice(`KES ${Number(credit.total_amount_kes).toLocaleString("en-KE")} credit recorded.`);
-    } catch (requestError) {
-      setError(requestError.message);
-    } finally {
-      setSaving(false);
-    }
+    recordCredit.mutate(form);
+  }
+
+  function retry() {
+    setError("");
+    farmersQuery.refetch();
+    creditsQuery.refetch();
   }
 
   return (
     <div className="page-stack">
       <PageHeader eyebrow="Agrovet and dairy-meal ledger" title="Agrovet" description="Record dairy meal, salt, and minerals on the shop book. This is credit, not a till sale." />
-      {error && <ErrorState error={error} onRetry={() => { setLoading(true); setError(""); load(); }} />}
+      {error && <ErrorState error={error} onRetry={() => setError("")} />}
+      {!error && queryError && <ErrorState error={queryError} onRetry={retry} />}
       {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
       {receipt && <ReceiptPreview kind="credit" record={receipt.record} cooler={cooler} shopBalance={receipt.shopBalance} reprint={receipt.reprint} onClose={() => setReceipt(null)} />}
       <div className="stats-grid stats-grid-compact">
@@ -98,12 +111,12 @@ export default function Credits() {
             <div><label className="field-label" htmlFor="transaction_date">Date issued</label><input id="transaction_date" name="transaction_date" type="date" value={form.transaction_date} onChange={update} required /></div>
             <div className="total-preview"><span>Transaction total</span><strong>{formatKES(calculatedTotal, 2)}</strong></div>
             <button className="button button-primary button-wide" type="submit" disabled={saving || !farmers.length}><Plus size={16} />{saving ? "Recording credit…" : "Record credit"}</button>
-            {!farmers.length && !loading && <p className="form-help">Add an active farmer before issuing store credit.</p>}
+            {!farmers.length && !farmersQuery.isPending && <p className="form-help">Add an active farmer before issuing store credit.</p>}
           </form>
         </Panel>
 
         <Panel title="Recent transactions" description="Credit issued by this cooperative">
-          {loading ? <LoadingState label="Loading credit ledger…" /> : credits.length ? (
+          {creditsQuery.isPending ? <TableSkeleton rows={6} columns={5} label="Loading credit ledger…" /> : credits.length ? (
             <div className="table-scroll">
               <table className="data-table credit-table">
                 <thead><tr><th>Farmer</th><th>Item</th><th>Date</th><th className="number">Amount</th><th /></tr></thead>
@@ -119,7 +132,7 @@ export default function Credits() {
               </table>
             </div>
           ) : <EmptyState title="No credit entries" description="Issued supplies will appear here once they are recorded." />}
-          {!loading && credits.length > 0 && <div className="panel-footnote"><ArrowDownLeft size={14} /> Credit is included in month-end reconciliation</div>}
+          {!creditsQuery.isPending && credits.length > 0 && <div className="panel-footnote"><ArrowDownLeft size={14} /> Credit is included in month-end reconciliation</div>}
         </Panel>
       </div>
     </div>

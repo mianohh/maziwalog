@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import AuthContext from "./context";
+import { queryClient } from "../services/queryClient";
 import {
   clearToken,
   completeWorkspaceSetup as requestWorkspaceSetup,
@@ -17,12 +18,21 @@ import {
 function preferredWorkspace(identity) {
   const memberships = identity?.memberships || [];
   const remembered = getCoolerId() || identity?.active_cooler_id;
-  if (identity?.is_staff && remembered) {
-    const cooler = identity.coolers?.find(
+
+  if (identity?.is_staff) {
+    const coolers = identity.coolers || [];
+    const match = coolers.find(
       (item) => String(item.id) === String(remembered),
     );
-    if (cooler) return { cooler };
+    if (match) return { cooler: match };
+    // Staff see every cooperative, and the API falls back to the first one
+    // when the remembered id is not among them. Mirroring that here means the
+    // workspace we compute locally already equals the one the server reports,
+    // so the common path needs a single /auth/me instead of two.
+    if (coolers.length) return { cooler: coolers[0] };
+    return null;
   }
+
   return (
     memberships.find(
       (membership) => String(membership.cooler.id) === String(remembered),
@@ -98,6 +108,9 @@ export function AuthProvider({ children }) {
   const signIn = useCallback(
     async (email, password) => {
       setAuthError("");
+      // Another account may be signing in on this browser; its cached rows
+      // must not be handed to the new session.
+      queryClient.clear();
       const identity = await requestLogin(email, password);
       setToken(identity.token);
       const workspace = preferredWorkspace(identity);
@@ -110,6 +123,7 @@ export function AuthProvider({ children }) {
   const signUp = useCallback(
     async (data) => {
       setAuthError("");
+      queryClient.clear();
       const identity = await registerAccount(data);
       setToken(identity.token);
       const workspace = preferredWorkspace(identity);
@@ -135,6 +149,7 @@ export function AuthProvider({ children }) {
       clearToken();
       setCoolerId(null);
       setUser(null);
+      queryClient.clear();
     }
   }, []);
 
