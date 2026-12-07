@@ -73,8 +73,8 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://maziwalog-api.onrender.com/api/v1
+        value: https://maziwalog.onrender.com/api/v1
       - key: VITE_BACKEND_URL
-        value: https://maziwalog-api.onrender.com
+        value: https://maziwalog.onrender.com
       - key: VITE_GOOGLE_AUTH_ENABLED
         value: "true"
