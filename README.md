@@ -5,14 +5,20 @@ statements, and M-Pesa payment tracking.
 
 ## Architecture
 
-- `backend/` is the Django API service. Domain models and calculations stay in
-  `myapp/models.py` and `myapp/services.py`; role-scoped JSON endpoints live
-  under `/api/v1/`. Django admin remains available for back-office setup, and
-  OAuth/payment callbacks are service endpoints.
-- `frontend/` is a React/Vite single-page application. Its pages call the API
-  through `src/services/api.js` and owns the product UI, including account
-  registration and password recovery. The auth provider keeps the API token
-  and selected cooler workspace for the current browser session.
+- `backend/` is the Django API service, organised as a single app: domain
+  models in `myapp/models.py`, business calculations in `myapp/services.py`,
+  function-based `@api_view` endpoints in `myapp/views.py`, request and
+  response shapes in `myapp/serializers.py`, and routes in `myapp/urls.py`.
+  The project `maziwalog/urls.py` mounts that URLconf at the root, so the JSON
+  endpoints live under `/api/v1/`. Django admin remains available for
+  back-office setup, and OAuth/payment callbacks are service endpoints.
+- `frontend/` is a React/Vite single-page application. Routes are declared in
+  `src/App.jsx` with one component per page under `src/pages/`, shared UI
+  under `src/components/`, and every API call in `src/services/api.js`. Public
+  pages ship in the first bundle while signed-in workspace pages load on
+  demand. The app owns the product UI, including account registration and
+  password recovery, and the auth provider keeps the API token and selected
+  cooler workspace for the current browser session.
 - Each request is scoped to the current cooler. The frontend sends the
   selected workspace in `X-Cooler-ID`; the backend validates it against active
   memberships for regular users. Django staff and superusers can switch among

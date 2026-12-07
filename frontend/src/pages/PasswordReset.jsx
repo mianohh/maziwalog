@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, KeyRound } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import BrandLockup from "../components/BrandLockup";

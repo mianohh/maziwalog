@@ -71,7 +71,7 @@ statements. Farmers access only their own portal data.
 ## Evidence on Hand
 
 - Working role-aware React routes and Django endpoints are in
-  `frontend/src/App.jsx` and `backend/myapp/api/`.
+  `frontend/src/App.jsx` and `backend/myapp/views.py`.
 - Ledger models and calculations are in `backend/myapp/models.py` and
   `backend/myapp/services.py`.
 - Existing print previews are in `frontend/src/components/PrintDocuments.jsx`;

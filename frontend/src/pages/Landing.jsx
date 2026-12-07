@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  BookOpen,
   CheckCircle2,
   CreditCard,
   FileText,
@@ -14,7 +13,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import BrandLockup from "../components/BrandLockup";
 
-const deskLink = (u) => (u ? "/app" : "/login");
+const CURRENT_YEAR = new Date().getFullYear();
 
 const FEATURES = [
   {
@@ -318,7 +317,7 @@ export default function Landing() {
             </div>
           </div>
           <div className="lp-footer-bottom">
-            <span>© {new Date().getFullYear()} MaziwaLog</span>
+            <span>© {CURRENT_YEAR} MaziwaLog</span>
             <span>Payouts via the co-op's own M-Pesa Till/Paybill</span>
           </div>
         </div>
