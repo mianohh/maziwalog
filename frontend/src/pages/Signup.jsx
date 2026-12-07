@@ -36,8 +36,9 @@ export default function Signup() {
   useEffect(() => {
     getRegistrationOptions()
       .then((opts) => {
-        setCoolers(opts);
-        setForm((f) => ({ ...f, cooler_id: f.cooler_id || String(opts[0]?.id || "") }));
+        const list = opts?.coolers || [];
+        setCoolers(list);
+        setForm((f) => ({ ...f, cooler_id: f.cooler_id || String(list[0]?.id || "") }));
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoadingCoolers(false));
