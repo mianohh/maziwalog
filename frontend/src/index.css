@@ -1,11 +1,7 @@
-/*
-  MaziwaLog — Warm tactile light theme
-  Creamy paper surfaces · Frosted glass panels · Forest pine anchors
-  Mona Sans (display) · Commissioner (UI copy) · Red Hat Mono (figures)
-*/
+/* ## MaziwaLog — warm tactile light theme. */
 
 :root {
-  /* ── Brand greens ── */
+  /* ## Brand greens */
   --ml-pine:        #1A3328;
   --ml-pine-deep:   #0D2B1E;
   --ml-forest:      #1F3D2E;
@@ -14,7 +10,6 @@
   --ml-sage:        #3BAA72;
   --ml-mint:        #7EDBA7;
 
-  /* Emerald scale for landing dark sections */
   --emerald-950: #022c22;
   --emerald-900: #064e3b;
   --emerald-800: #065f46;
@@ -27,16 +22,16 @@
   --emerald-100: #d1fae5;
   --emerald-50:  #ecfdf5;
 
-  /* ── Cream palette — the warm parchment base ── */
-  --cream-50:    #FEFCF7;   /* page bg — warm parchment */
-  --cream-100:   #F9F2E5;   /* alt surface */
-  --cream-150:   #FDF8EF;   /* hover state bg */
-  --cream-200:   #F3EADA;   /* raised dividers */
-  --cream-300:   #E6D9C5;   /* borders */
-  --cream-400:   #D4C4AC;   /* strong borders / mid shadow */
-  --cream-500:   #B8A48C;   /* muted icons */
+  /* ## Cream palette — the warm parchment base */
+  --cream-50:    #FEFCF7;
+  --cream-100:   #F9F2E5;
+  --cream-150:   #FDF8EF;
+  --cream-200:   #F3EADA;
+  --cream-300:   #E6D9C5;
+  --cream-400:   #D4C4AC;
+  --cream-500:   #B8A48C;
 
-  /* ── Warm ink ── */
+  /* ## Warm ink */
   --ink-900:  #1C1309;
   --ink-800:  #2B2015;
   --ink-700:  #3A2F20;
@@ -45,13 +40,13 @@
   --ink-400:  #9C8B7A;
   --ink-300:  #C2B4A4;
 
-  /* ── Status — accessible container / border / text triads ── */
+  /* ## Status — accessible container / border / text triads */
   --ml-ok-bg:    #EBF7F1; --ml-ok-fg:   #1A5C3A; --ml-ok-bd:   #B7E4CC;
   --ml-warn-bg:  #FFFBEB; --ml-warn-fg: #B45309; --ml-warn-bd: #FDE68A;
   --ml-err-bg:   #FEE2E2; --ml-err-fg:  #B91C1C; --ml-err-bd:  #FCA5A5;
   --ml-info-bg:  #EFF6FF; --ml-info-fg: #1D4ED8; --ml-info-bd: #BFDBFE;
 
-  /* ── Semantic ── */
+  /* ## Semantic */
   --bg:          var(--cream-50);
   --surface:     #FFFEF9;
   --surface-alt: var(--cream-100);
@@ -78,7 +73,7 @@
   --warning: var(--ml-warn-fg);--warning-soft: var(--ml-warn-bg);--warning-border: var(--ml-warn-bd);
   --info:    var(--ml-info-fg);--info-soft:    var(--ml-info-bg);--info-border:    var(--ml-info-bd);
 
-  /* ── Light semantic palette — surface tiers for panels, drawers and sheets ── */
+  /* ## Light semantic palette — surface tiers for panels, drawers and sheets */
   --light-primary:                  #004326;
   --light-on-primary:               #FFFFFF;
   --light-primary-container:        #1A5C3A;
@@ -114,22 +109,16 @@
   --light-inverse-on-surface:       #FEEFD8;
   --light-inverse-primary:          #93D5AA;
 
-  /* Landing page vars */
   --obsidian: #0d1a12;
   --white:    #ffffff;
 
-  /* ── Typography ── */
+  /* ## Typography */
   --font:    "Commissioner", system-ui, -apple-system, sans-serif;
   --display: "Mona Sans", "Commissioner", system-ui, sans-serif;
   --mono:    "Red Hat Mono", "JetBrains Mono", ui-monospace, monospace;
 
-  /* ── Type scale — font-size / line-height pairs.
-     Weight and tracking are set per role in App.css:
-       display   Mona Sans 800, tracking -0.022em…-0.025em
-       titles    Mona Sans 700/800
-       body/label Commissioner 400/600/700
-       figures   Red Hat Mono 500/600 with tabular-nums ── */
-  --t-display-lg:      44px;  --t-display-lg-lh:     48px;   /* display-lg-mobile: 32/36 */
+  /* ## Type scale — font-size / line-height pairs. */
+  --t-display-lg:      44px;  --t-display-lg-lh:     48px;
   --t-headline-lg:     24px;  --t-headline-lg-lh:    30px;
   --t-headline-md:     19px;  --t-headline-md-lh:    24px;
   --t-title-lg:        15px;  --t-title-lg-lh:       20px;
@@ -144,7 +133,7 @@
   --t-mono-md:         14px;  --t-mono-md-lh:        20px;
   --t-mono-sm:       11.5px;  --t-mono-sm-lh:        16px;
 
-  /* ── Radii — nested scale, inner controls sit inside outer panels ── */
+  /* ## Radii — nested scale, inner controls sit inside outer panels */
   --r-xs:   4px;
   --r-sm:   6px;
   --r-md:   10px;
@@ -153,7 +142,7 @@
   --r-2xl:  24px;
   --r-full: 9999px;
 
-  /* ── Spacing rhythm — 4px micro-step, 8px base ── */
+  /* ## Spacing rhythm — 4px micro-step, 8px base */
   --gutter-xs:  4px;
   --gutter-sm:  8px;
   --gutter-md: 12px;
@@ -163,53 +152,41 @@
   --page-margin: 28px;
   --section:     36px;
 
-  /* ═══════════════════════════════════════════════
-     FLUID SHADOW SYSTEM
-     Warm-tinted amber-brown shadows: each surface
-     casts a soft highlight (top) and ambient shadow
-     (bottom) instead of neutral black drop shadows.
-     ═══════════════════════════════════════════════ */
+  /* ## FLUID SHADOW SYSTEM */
 
-  /* Ambient page shadow — the lightest layer */
   --shadow-xs:
     0 1px 2px rgba(90,55,10,.04);
 
-  /* Card resting state */
   --shadow-sm:
     0 2px 6px  rgba(90,55,10,.06),
     0 1px 2px  rgba(90,55,10,.04);
 
-  /* Card hover / focus — lifts off the page */
   --shadow-md:
     0 6px 16px  rgba(90,55,10,.08),
     0 2px 4px   rgba(90,55,10,.05),
     inset 0 1px 0 rgba(255,255,255,.70);
 
-  /* Elevated panels / modals */
   --shadow-lg:
     0 12px 32px rgba(90,55,10,.10),
     0 4px  8px  rgba(90,55,10,.06),
     inset 0 1px 0 rgba(255,255,255,.60);
 
-  /* Floating / sidebar */
   --shadow-xl:
     0 24px 56px rgba(90,55,10,.13),
     0 6px  14px rgba(90,55,10,.07),
     inset 0 1px 0 rgba(255,255,255,.55);
 
-  /* ── Recessed press shadow (used on interactive cards) ── */
+  /* ## Recessed press shadow (used on interactive cards) */
   --shadow-inset:
     inset 2px 2px 6px rgba(90,55,10,.10),
     inset -2px -2px 6px rgba(255,255,255,.75);
 
-  /* ── Glass surface treatment ── */
+  /* ## Glass surface treatment */
   --glass-bg:     rgba(255, 253, 248, 0.72);
   --glass-border: rgba(255, 255, 255, 0.55);
   --glass-blur:   blur(18px) saturate(1.4);
 
-  /* ── Motion ──
-     state-change 150ms ease-out · spring-tap 240ms spring curve
-     surface-enter 220ms decelerate · shimmer 1400ms ease-in-out */
+  /* ## Motion */
   --ease:          150ms ease-out;
   --ease-out:      150ms ease-out;
   --ease-spring:   240ms cubic-bezier(0.34, 1.56, 0.64, 1);
@@ -226,7 +203,7 @@ html {
   scrollbar-width: thin;
 }
 
-/* ── The page background: not flat ivory but a living warm mesh ── */
+/* ## The page background: not flat ivory but a living warm mesh */
 body {
   min-width: 320px;
   min-height: 100vh;
@@ -236,7 +213,6 @@ body {
   line-height: 1.6;
   color: var(--ink);
   background-color: var(--cream-50);
-  /* Organic mesh gradient — subtle so it doesn't compete with content */
   background-image:
     radial-gradient(ellipse 80% 60% at 10% 0%,  rgba(59,170,114,.07) 0%, transparent 55%),
     radial-gradient(ellipse 60% 50% at 90% 100%, rgba(212,196,172,.25) 0%, transparent 55%),

@@ -7,8 +7,7 @@ import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import PasswordReset from "./pages/PasswordReset";
 
-// Public entry pages stay in the first bundle; the signed-in workspace loads
-// on demand so a first-time visitor never downloads the whole app.
+// ## Only public entry pages ship in the first bundle.
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Farmers = lazy(() => import("./pages/Farmers"));
 const Intake = lazy(() => import("./pages/Intake"));

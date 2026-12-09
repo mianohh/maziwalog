@@ -50,9 +50,7 @@ export function LoadingState({ label = "Loading your records…" }) {
 /**
  * Shaped placeholders for data that is still on its way.
  *
- * A spinner hides the layout, so the page jumps once the rows land. These
- * reserve the space instead, which reads as faster even when the request
- * takes exactly as long.
+ * ## A spinner hides the layout; these reserve the space instead.
  */
 export function Skeleton({ className = "", style }) {
   return <span className={`skeleton ${className}`} style={style} aria-hidden="true" />;

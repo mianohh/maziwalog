@@ -5,7 +5,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    # Auth
+    ## Auth
     path("auth/token/", views.ObtainToken.as_view(), name="api_token"),
     path("auth/me/", views.CurrentUser.as_view(), name="api_me"),
     path("auth/session-token/", views.SessionToken.as_view(), name="api_session_token"),
@@ -28,20 +28,20 @@ urlpatterns = [
         name="api_password_reset_confirm",
     ),
     path("auth/logout/", views.Logout.as_view(), name="api_logout"),
-    # Dashboard
+    ## Dashboard
     path("dashboard/", views.Dashboard.as_view(), name="api_dashboard"),
-    # Farmers
+    ## Farmers
     path("farmers/", views.FarmerListCreate.as_view(), name="api_farmers"),
     path(
         "farmers/<str:member_no>/summary/",
         views.FarmerSummary.as_view(),
         name="api_farmer_summary",
     ),
-    # Intake
+    ## Intake
     path("intake/", views.IntakeListCreate.as_view(), name="api_intake"),
-    # Store credit
+    ## Store credit
     path("store-credit/", views.StoreCreditListCreate.as_view(), name="api_store_credit"),
-    # Statements
+    ## Statements
     path("statements/", views.StatementListCreate.as_view(), name="api_statements"),
     path(
         "statements/<int:pk>/detail/",
@@ -58,11 +58,11 @@ urlpatterns = [
         views.StatementPdf.as_view(),
         name="api_statement_pdf",
     ),
-    # Cooler rates
+    ## Cooler rates
     path("cooler/rates/", views.CoolerRates.as_view(), name="api_cooler_rates"),
-    # Farmer portal
+    ## Farmer portal
     path("farmer/portal/", views.FarmerPortal.as_view(), name="api_farmer_portal"),
-    # Payments
+    ## Payments
     path("payments/", views.PaymentList.as_view(), name="api_payments"),
     path("payments/stk-push/", views.StkPush.as_view(), name="api_stk_push"),
     path(

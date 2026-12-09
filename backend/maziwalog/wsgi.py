@@ -1,9 +1,4 @@
-# WSGI config for maziwalog project.
-#
-# It exposes the WSGI callable as a module-level variable named ``application``.
-#
-# For more information on this file, see
-# https://docs.djangoproject.com/en/5.2/howto/deployment/wsgi/
+"""WSGI entry point — exposes ``application``."""
 
 import os
 

@@ -1,14 +1,8 @@
-# ActiveCoolerMiddleware resolves the active cooler workspace per request.
+"""Resolves the active cooler workspace for every request.
 
-# Resolves the tenant workspace for every request and attaches:
-
-#     request.cooler     the active Cooler (or None)
-#     request.membership the user's Membership in that cooler (or None)
-#     request.role       MANAGER | CLERK | FARMER | STAFF | ANONYMOUS
-
-# Isolation contract: every domain query is filtered by
-# ``request.cooler``, and cross-tenant lookups raise HTTP 404.
-
+Attaches ``request.cooler``, ``request.membership`` and ``request.role``.
+Every domain query filters on ``request.cooler``; cross-tenant lookups 404.
+"""
 
 from django.http import JsonResponse
 
@@ -17,9 +11,7 @@ from .models import Membership
 ANONYMOUS = "ANONYMOUS"
 STAFF = "STAFF"
 SESSION_KEY = "active_cooler_id"
-# SPA sends the selected workspace in this header (see frontend/src/services/api.js).
-COOLER_HEADER = "HTTP_X_COOLER_ID"
-# Liveness probe needs no tenant workspace.
+COOLER_HEADER = "HTTP_X_COOLER_ID"  ## Sent by the SPA.
 HEALTH_PATH = "/health/"
 
 
@@ -29,13 +21,12 @@ class ActiveCoolerMiddleware:
 
     def __call__(self, request):
         if request.path == HEALTH_PATH:
-            # Skip tenant resolution so /health/ stays database-free.
+            ## /health/ must stay database-free.
             return self.get_response(request)
         self._attach(request)
         response = self.get_response(request)
         return response
 
-    # ------------------------------------------------------------------
     def _attach(self, request):
         request.cooler = None
         request.membership = None
@@ -43,10 +34,8 @@ class ActiveCoolerMiddleware:
 
         user = getattr(request, "user", None)
         if user is None or not user.is_authenticated:
-            # API calls authenticate with an ``Authorization:
-            # Token ...`` rather than a session, so resolve that user here -
-            # otherwise the cooler workspace would never be attached and every
-            # REST endpoint would answer 403.
+            ## DRF tokens are not sessions, so resolve the caller here —
+            ## otherwise every REST endpoint would answer 403.
             user = self._token_user(request)
         if user is None or not user.is_authenticated:
             return
@@ -69,7 +58,6 @@ class ActiveCoolerMiddleware:
             return
 
         if not memberships.exists():
-            # Staff-like accounts created straight in admin have no role yet.
             request.role = ANONYMOUS
             return
 
@@ -79,7 +67,7 @@ class ActiveCoolerMiddleware:
             membership = memberships.filter(cooler=requested).first()
 
         if membership is None:
-            # Prefer a farmer profile so farmers land in their own cooler.
+            ## Farmers get their own cooler when they belong to several.
             membership = memberships.filter(role=Membership.Role.FARMER).first()
         if membership is None:
             membership = memberships.first()
@@ -104,7 +92,7 @@ class ActiveCoolerMiddleware:
 
     @staticmethod
     def _requested_cooler(request):
-        """Cooler from X-Cooler-ID (SPA) or the session key (server-rendered)."""
+        """Cooler from the X-Cooler-ID header or the session key."""
         from .models import Cooler
 
         raw = request.META.get(COOLER_HEADER) or request.session.get(SESSION_KEY)
@@ -116,7 +104,6 @@ class ActiveCoolerMiddleware:
             return None
         return Cooler.objects.filter(pk=cooler_id).first()
 
-    # ------------------------------------------------------------------
     @staticmethod
     def permission_denied(request, message=None):
         """404 used for cross-tenant access attempts."""

@@ -18,37 +18,13 @@ from ..models import (
 )
 
 
-# ---------------------------------------------------------------------------
-# Identity (login / me / session-token / register / workspace-setup)
-# ---------------------------------------------------------------------------
+## Identity (login / me / session-token / register / workspace-setup)
 
 
 class CoolerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Cooler
         fields = ["id", "name", "county", "till_or_paybill", "account_prefix"]
-
-
-class MembershipSerializer(serializers.ModelSerializer):
-    cooler = CoolerSerializer(read_only=True)
-
-    class Meta:
-        model = Membership
-        fields = ["role", "is_active", "cooler"]
-
-
-class IdentitySerializer(serializers.Serializer):
-    """Payload consumed by frontend AuthContext (token + workspace metadata)."""
-
-    token = serializers.CharField(allow_null=True, required=False)
-    email = serializers.EmailField()
-    full_name = serializers.CharField(allow_blank=True)
-    is_staff = serializers.BooleanField()
-    role = serializers.CharField(allow_null=True, required=False)
-    active_cooler_id = serializers.IntegerField(allow_null=True, required=False)
-    memberships = MembershipSerializer(many=True)
-    coolers = CoolerSerializer(many=True)
-    phone_number = serializers.CharField(allow_blank=True, required=False)
 
 
 def identity_payload(user: User, token_key: str | None = None, request=None) -> dict:
@@ -96,9 +72,7 @@ def identity_payload(user: User, token_key: str | None = None, request=None) -> 
     }
 
 
-# ---------------------------------------------------------------------------
-# Domain
-# ---------------------------------------------------------------------------
+## Domain
 
 
 class FarmerSerializer(serializers.ModelSerializer):
@@ -369,9 +343,7 @@ class PaymentStatusSerializer(serializers.ModelSerializer):
         ]
 
 
-# ---------------------------------------------------------------------------
-# Auth request bodies
-# ---------------------------------------------------------------------------
+## Auth request bodies
 
 
 class RegisterSerializer(serializers.Serializer):

@@ -22,16 +22,12 @@ export default function Statements() {
   const [notice, setNotice] = useState("");
   const [printId, setPrintId] = useState(null);
 
-  // No placeholderData here: showing last month's figures under this month's
-  // heading would be worse than a skeleton for the moment it takes.
   const statementsQuery = useQuery({
     queryKey: ["statements", workspaceId, year, month],
     queryFn: () => getStatements(year, month),
   });
 
-  // The list is a summary. Deliveries and shop issues are fetched only for the
-  // single statement being printed, so the table never carries a month of
-  // ledger rows for every member.
+  // ## Ledger detail is fetched only for the statement being printed.
   const detailQuery = useQuery({
     queryKey: ["statement-detail", workspaceId, printId],
     queryFn: () => getStatementDetail(printId),

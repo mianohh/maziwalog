@@ -93,7 +93,7 @@ def _require_cooler(request):
 
 
 def _identity_response(user, request, token_key=None, http_status=status.HTTP_200_OK):
-    # Built as plain dicts (identity_payload) so nested coolers serialize cleanly.
+    ## Plain dicts so nested coolers serialize cleanly.
     return Response(identity_payload(user, token_key=token_key, request=request), status=http_status)
 
 
@@ -107,9 +107,7 @@ def _attach_membership(user, cooler, role, phone=""):
     return services.attach_membership(user, cooler, role, phone=phone)
 
 
-# ---------------------------------------------------------------------------
-# Auth
-# ---------------------------------------------------------------------------
+## Auth
 
 
 class ObtainToken(APIView):
@@ -192,8 +190,8 @@ class Register(APIView):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         try:
-            # One transaction: a duplicate email must not leave an orphaned
-            # account behind that has no workspace.
+            ## One transaction: a duplicate email must not leave an orphaned
+            ## account behind that has no workspace.
             with transaction.atomic():
                 user = User.objects.create_user(
                     email=data["email"],
@@ -212,7 +210,7 @@ class Register(APIView):
                 {"email": ["An account with this email already exists."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        # Middleware needs a cooler on this request; emulate selection.
+        ## The middleware expects a cooler already attached to this request.
         request.cooler = data["cooler"]
         request.membership = Membership.objects.filter(
             user=user, cooler=data["cooler"]
@@ -344,8 +342,8 @@ class PasswordResetConfirm(APIView):
             )
         user.set_password(serializer.validated_data["password"])
         user.save(update_fields=["password"])
-        # A password reset is also how a user evicts an attacker: revoke every
-        # API token issued to the account, or the old token keeps working.
+        ## Resetting a password revokes every token, so an attacker holding an
+        ## old one is evicted too.
         Token.objects.filter(user=user).delete()
         return Response({"detail": "Password updated. You can sign in now."})
 
@@ -360,9 +358,7 @@ class Logout(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-# ---------------------------------------------------------------------------
-# Dashboard
-# ---------------------------------------------------------------------------
+## Dashboard
 
 
 class Dashboard(APIView):
@@ -401,9 +397,7 @@ class Dashboard(APIView):
         )
 
 
-# ---------------------------------------------------------------------------
-# Farmers
-# ---------------------------------------------------------------------------
+## Farmers
 
 
 class FarmerListCreate(APIView):
@@ -474,9 +468,7 @@ class FarmerListCreate(APIView):
         return Response(FarmerSerializer(farmer).data, status=status.HTTP_201_CREATED)
 
 
-# ---------------------------------------------------------------------------
-# Intake
-# ---------------------------------------------------------------------------
+## Intake
 
 
 class IntakeListCreate(APIView):
@@ -535,9 +527,7 @@ class IntakeListCreate(APIView):
         )
 
 
-# ---------------------------------------------------------------------------
-# Store credit
-# ---------------------------------------------------------------------------
+## Store credit
 
 
 class StoreCreditListCreate(APIView):
@@ -574,9 +564,7 @@ class StoreCreditListCreate(APIView):
         return Response(StoreCreditSerializer(txn).data, status=status.HTTP_201_CREATED)
 
 
-# ---------------------------------------------------------------------------
-# Statements
-# ---------------------------------------------------------------------------
+## Statements
 
 
 class StatementListCreate(APIView):
@@ -762,9 +750,7 @@ class FarmerSummary(APIView):
         return Response(FarmerSummarySerializer(summary).data)
 
 
-# ---------------------------------------------------------------------------
-# Cooler rates
-# ---------------------------------------------------------------------------
+## Cooler rates
 
 
 class CoolerRates(APIView):
@@ -819,9 +805,7 @@ class CoolerRates(APIView):
         )
 
 
-# ---------------------------------------------------------------------------
-# Farmer portal
-# ---------------------------------------------------------------------------
+## Farmer portal
 
 
 class FarmerPortal(APIView):
@@ -833,7 +817,6 @@ class FarmerPortal(APIView):
         cooler = _require_cooler(request)
         farmer = getattr(request.user, "farmer_profile", None)
         if farmer is None or farmer.cooler_id != cooler.id:
-            # Staff without a farmer profile get a friendly empty shell shape.
             if request.user.is_staff or request.user.is_superuser:
                 return Response(
                     {
@@ -873,9 +856,7 @@ class FarmerPortal(APIView):
         )
 
 
-# ---------------------------------------------------------------------------
-# Payments
-# ---------------------------------------------------------------------------
+## Payments
 
 
 class PaymentList(APIView):
@@ -953,10 +934,8 @@ class PaymentStatus(APIView):
         )
 
         if txn.status == MpesaTransaction.Status.PENDING:
-            # The SPA polls this endpoint; without a cooldown every poll would
-            # hold a worker for a synchronous Daraja round trip (and Daraja
-            # rate-limits us). 15s between attempts is far faster than a human
-            # needs and keeps the callback as the source of truth.
+            ## 15s cooldown: each poll costs a synchronous Daraja round trip,
+            ## which is rate-limited and would otherwise pin a worker.
             cooldown_key = f"stk-poll:{txn.checkout_request_id}"
             if not cache.get(cooldown_key):
                 try:

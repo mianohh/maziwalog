@@ -7,7 +7,6 @@ import { BACKEND_URL } from "../services/api";
 
 const googleAuthEnabled = import.meta.env.VITE_GOOGLE_AUTH_ENABLED !== "false";
 
-/* Exact Google logo SVG from the Django project */
 function GoogleLogo() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -48,7 +47,6 @@ export default function Login() {
 
   return (
     <main className="auth-solo">
-      {/* Brand above the card */}
       <div className="auth-solo-brand">
         <Link to="/" aria-label="MaziwaLog home">
           <BrandLockup />
@@ -57,9 +55,7 @@ export default function Login() {
         <p className="auth-solo-sub">Sign in to your dairy cooler workspace</p>
       </div>
 
-      {/* Card */}
       <div className="auth-solo-card">
-        {/* Google */}
         {googleAuthEnabled && (
           <a
             className="auth-google-btn"
@@ -70,19 +66,16 @@ export default function Login() {
           </a>
         )}
 
-        {/* Divider */}
         {googleAuthEnabled && (
           <div className="auth-divider"><span>or</span></div>
         )}
 
-        {/* Error */}
         {formError && (
           <div className="alert alert-error" role="alert" style={{ marginBottom: 4 }}>
             {formError}
           </div>
         )}
 
-        {/* Form */}
         <form onSubmit={handleSubmit} className="form-stack" style={{ padding: 0 }}>
           <label className="field-label" htmlFor="email">Email address</label>
           <input
@@ -111,7 +104,6 @@ export default function Login() {
         </form>
       </div>
 
-      {/* Footer link */}
       <p className="auth-solo-footer">
         No account? <Link to="/signup">Create one</Link>
       </p>

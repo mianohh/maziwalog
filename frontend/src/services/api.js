@@ -153,12 +153,8 @@ export function getDashboard() {
 /**
  * Fetch the farmer register.
  *
- * Called with no arguments it returns the whole list as a plain array, which
- * is what the intake, credit and payment pickers need for their dropdowns.
- * Passing ``page`` switches the endpoint to a paged envelope
- * (``{total, active_total, count, page, next, previous, results}``) with
- * optional server-side ``search`` — that is what the register uses so it never
- * downloads members it will not render.
+ * ## No arguments returns a plain array for the dropdowns; a ``page`` param
+ * switches to the paged envelope with server-side ``search``.
  */
 export function getFarmers(params) {
   const entries = Object.entries(params || {}).filter(

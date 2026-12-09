@@ -1,12 +1,11 @@
 import { useAuth } from "../auth/useAuth";
 
 /**
- * The active cooperative, as a string, for building query keys.
+ * The active cooperative as a string.
  *
- * Every workspace query is tenant-scoped by the X-Cooler-ID header, which
- * changes when the user switches cooperative. The id has to be part of the
- * key or React Query would hand back the previous workspace's cached rows
- * under the new one.
+ * ## The id must be part of every query key: the X-Cooler-ID header changes
+ * on workspace switch, and without it React Query would serve the previous
+ * cooperative's cached rows.
  */
 export function useWorkspaceId() {
   const { user } = useAuth();

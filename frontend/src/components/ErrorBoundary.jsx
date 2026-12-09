@@ -3,10 +3,8 @@ import { Component } from "react";
 /**
  * Keeps a single broken page from blanking the whole product.
  *
- * React only supports error boundaries as class components. Anything thrown
- * while rendering (a malformed API row, a formatter choking on null) lands
- * here instead of unmounting the entire tree and leaving a white screen with
- * no way to navigate away.
+ * ## React only supports error boundaries as class components, so anything
+ * thrown while rendering lands here instead of a white screen.
  */
 export default class ErrorBoundary extends Component {
   constructor(props) {
@@ -19,7 +17,6 @@ export default class ErrorBoundary extends Component {
   }
 
   componentDidCatch(error, info) {
-    // Surface it in the console so it shows up in browser logs / error tooling.
     console.error("MaziwaLog render error:", error, info?.componentStack);
   }
 

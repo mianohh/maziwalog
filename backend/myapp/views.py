@@ -13,17 +13,7 @@ from django.shortcuts import redirect
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
-from .daraja import DarajaClient, DarajaError
-from .models import MPESA_ACCOUNT_REFERENCE, MpesaTransaction
-
-
-def _require_cooler(request):
-    """Return the active tenant or raise 404."""
-    from django.http import Http404
-
-    if getattr(request, "cooler", None) is None:
-        raise Http404("No cooler workspace is active for this account.")
-    return request.cooler
+from .models import MpesaTransaction
 
 
 @require_http_methods(["GET", "HEAD"])
@@ -39,40 +29,15 @@ def home(request):
     return redirect(frontend)
 
 
-def _initiate_stk(*, cooler, farmer, phone, amount, purpose, user):
-    """Call Daraja then persist the transaction (CheckoutRequestID is unique)."""
-    account_ref = MPESA_ACCOUNT_REFERENCE
-    client = DarajaClient()
-    response = client.initiate_stk_push(
-        phone=phone,
-        amount=int(amount),
-        account_ref=account_ref,
-        desc="Store debt" if purpose == MpesaTransaction.Purpose.STORE_DEBT else "Subscription",
-    )
-    checkout_id = response.get("CheckoutRequestID")
-    merchant_id = response.get("MerchantRequestID")
-    if not checkout_id:
-        raise DarajaError(f"Unexpected Daraja response: {response}")
-    txn, _ = MpesaTransaction.objects.update_or_create(
-        checkout_request_id=checkout_id,
-        defaults={
-            "cooler": cooler,
-            "farmer": farmer,
-            "purpose": purpose,
-            "amount_kes": amount,
-            "phone_number": phone,
-            "account_reference": account_ref,
-            "merchant_request_id": merchant_id or "",
-            "status": MpesaTransaction.Status.PENDING,
-        },
-    )
-    return txn
-
-
 @csrf_exempt
 @require_POST
 def daraja_callback(request):
     """Idempotent webhook. Always ACK so Safaricom stops retrying."""
+    secret = getattr(settings, "DARAJA_CALLBACK_SECRET", "")
+    if secret and request.GET.get("secret") != secret:
+        return JsonResponse(
+            {"ResultCode": 1, "ResultDesc": "Unauthorized"}, status=403
+        )
     try:
         payload = json.loads(request.body.decode("utf-8"))
         stk_callback = payload["Body"]["stkCallback"]

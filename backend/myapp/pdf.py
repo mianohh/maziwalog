@@ -1,7 +1,4 @@
-# Monthly statement PDF export.
-
-# Uses reportlab for PDF rendering.
-
+"""Monthly statement PDF export (reportlab)."""
 
 from io import BytesIO
 

@@ -38,7 +38,6 @@ export default function PasswordReset() {
 
   return (
     <main className="auth-solo">
-      {/* Brand */}
       <div className="auth-solo-brand">
         <Link to="/" aria-label="MaziwaLog home">
           <BrandLockup />
@@ -53,7 +52,6 @@ export default function PasswordReset() {
         </p>
       </div>
 
-      {/* Card */}
       <div className="auth-solo-card">
         {error  && <div className="alert alert-error"   role="alert"   style={{ marginBottom: 4 }}>{error}</div>}
         {notice && <div className="alert alert-success" role="status"  style={{ marginBottom: 4 }}>{notice}</div>}
@@ -105,7 +103,6 @@ export default function PasswordReset() {
         )}
       </div>
 
-      {/* Footer link */}
       <p className="auth-solo-footer">
         <Link to="/login"><ArrowLeft size={13} style={{ display:"inline", verticalAlign:"middle" }} /> Back to sign in</Link>
       </p>

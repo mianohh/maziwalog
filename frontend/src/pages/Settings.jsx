@@ -16,8 +16,6 @@ export default function Settings() {
   const [clerkEmail, setClerkEmail] = useState("");
   const [notice, setNotice] = useState("");
 
-  // Only the profile card and rate history come from the server; the two forms
-  // below are usable straight away instead of waiting behind a spinner.
   const ratesQuery = useQuery({
     queryKey: ["rates", workspaceId],
     queryFn: getRates,

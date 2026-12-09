@@ -25,10 +25,7 @@ function preferredWorkspace(identity) {
       (item) => String(item.id) === String(remembered),
     );
     if (match) return { cooler: match };
-    // Staff see every cooperative, and the API falls back to the first one
-    // when the remembered id is not among them. Mirroring that here means the
-    // workspace we compute locally already equals the one the server reports,
-    // so the common path needs a single /auth/me instead of two.
+    // ## Mirrors the API's fallback to the first cooler.
     if (coolers.length) return { cooler: coolers[0] };
     return null;
   }
@@ -72,9 +69,21 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let active = true;
 
+    // ## Google sign-in leaves a server session cookie, not an API token: this
+    // ## swaps one for the other, and retries once when a stored token was
+    // ## revoked (a password reset revokes them all) while the session lives.
+    async function exchangeSession() {
+      const identity = await getSessionToken();
+      if (!active) return;
+      setToken(identity.token);
+      applyIdentity(identity);
+    }
+
+    const hadStoredToken = Boolean(getToken());
+
     async function restoreSession() {
       try {
-        if (getToken()) {
+        if (hadStoredToken) {
           try {
             await refreshUser();
           } catch (error) {
@@ -83,14 +92,18 @@ export function AuthProvider({ children }) {
             await refreshUser();
           }
         } else {
-          const identity = await getSessionToken();
-          if (!active) return;
-          setToken(identity.token);
-          applyIdentity(identity);
+          await exchangeSession();
         }
       } catch (error) {
         if (error.status !== 401 && error.status !== 403) {
           setAuthError(error.message || "Unable to connect to MaziwaLog.");
+        } else if (hadStoredToken) {
+          clearToken();
+          try {
+            await exchangeSession();
+          } catch {
+            clearToken();
+          }
         } else {
           clearToken();
         }
@@ -108,8 +121,6 @@ export function AuthProvider({ children }) {
   const signIn = useCallback(
     async (email, password) => {
       setAuthError("");
-      // Another account may be signing in on this browser; its cached rows
-      // must not be handed to the new session.
       queryClient.clear();
       const identity = await requestLogin(email, password);
       setToken(identity.token);

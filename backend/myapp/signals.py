@@ -1,4 +1,4 @@
-# Google OAuth profile hydration.
+"""Google OAuth profile hydration."""
 
 from allauth.account.signals import user_signed_up
 from django.dispatch import receiver

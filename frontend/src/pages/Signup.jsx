@@ -7,7 +7,6 @@ import { BACKEND_URL, getRegistrationOptions } from "../services/api";
 
 const googleAuthEnabled = import.meta.env.VITE_GOOGLE_AUTH_ENABLED !== "false";
 
-/* Exact Google logo SVG from the Django project */
 function GoogleLogo() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
@@ -64,7 +63,6 @@ export default function Signup() {
 
   return (
     <main className="auth-solo">
-      {/* Brand above the card */}
       <div className="auth-solo-brand">
         <Link to="/" aria-label="MaziwaLog home">
           <BrandLockup />
@@ -73,9 +71,7 @@ export default function Signup() {
         <p className="auth-solo-sub">Join a cooler workspace as manager, clerk, or farmer</p>
       </div>
 
-      {/* Card */}
       <div className="auth-solo-card">
-        {/* Google */}
         {googleAuthEnabled && (
           <a
             className="auth-google-btn"
@@ -86,12 +82,10 @@ export default function Signup() {
           </a>
         )}
 
-        {/* Divider */}
         {googleAuthEnabled && (
           <div className="auth-divider"><span>or</span></div>
         )}
 
-        {/* Error */}
         {error && (
           <div className="alert alert-error" role="alert" style={{ marginBottom: 4 }}>
             {error}
@@ -160,7 +154,6 @@ export default function Signup() {
         )}
       </div>
 
-      {/* Footer link */}
       <p className="auth-solo-footer">
         Already registered? <Link to="/login">Sign in</Link>
       </p>

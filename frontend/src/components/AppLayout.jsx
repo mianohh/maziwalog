@@ -7,7 +7,6 @@ import {
   LogOut,
   Menu,
   Phone,
-  ShieldCheck,
   ShoppingCart,
   Sprout,
   Users,
@@ -16,12 +15,7 @@ import {
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
-import { BACKEND_URL } from "../services/api";
 import BrandLockup from "./BrandLockup";
-
-// Django admin lives on the API origin, not the SPA origin, so it has to be
-// a plain <a> rather than a react-router <Link>.
-const ADMIN_URL = `${BACKEND_URL}/admin/`;
 
 const routeLabels = {
   "/app":             "Dashboard",
@@ -111,7 +105,7 @@ export default function AppLayout() {
         <button className="mobile-scrim" onClick={close} aria-label="Close navigation" />
       )}
 
-      {/* ── Sidebar ── */}
+      {/* ## Sidebar */}
       <aside className={`sidebar${mobileOpen ? " sidebar-open" : ""}`} aria-label="Primary navigation">
         <div className="sidebar-brand">
           <NavLink to="/" onClick={close} aria-label="MaziwaLog home">
@@ -175,28 +169,10 @@ export default function AppLayout() {
                 </nav>
               </>
             )}
-
-            {user.is_staff && (
-              <>
-                <div className="sidebar-label">Administration</div>
-                <nav className="sidebar-nav">
-                  <a
-                    className="sidebar-link"
-                    href={ADMIN_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={close}
-                  >
-                    <ShieldCheck size={15} strokeWidth={1.9} className="nav-icon" />
-                    <span>Django Admin</span>
-                  </a>
-                </nav>
-              </>
-            )}
           </>
         )}
 
-        {/* ── Bottom user row ── */}
+        {/* ## Bottom user row */}
         <div className="sidebar-bottom">
           <div className="sidebar-user">
             <div className="sidebar-user-copy">
@@ -215,9 +191,9 @@ export default function AppLayout() {
         </div>
       </aside>
 
-      {/* ── Main workspace ── */}
+      {/* ## Main workspace */}
       <div className="workspace-main">
-        {/* Topbar */}
+        {/* ## Topbar */}
         <header className="topbar">
           <button
             className="icon-button mobile-menu"
@@ -293,16 +269,6 @@ export default function AppLayout() {
                   ? "Create a cooler workspace in the Django admin to start managing cooperative work."
                   : "Ask your cooperative manager to add you, or complete your account setup."}
               </p>
-              {!workspaces.length && user.is_staff && (
-                <a
-                  className="button button-primary"
-                  href={ADMIN_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Open Django Admin
-                </a>
-              )}
               {!workspaces.length && !user.is_staff && (
                 <Link className="button button-primary" to="/setup">
                   Complete account setup

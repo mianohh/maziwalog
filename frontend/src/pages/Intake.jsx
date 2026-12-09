@@ -29,8 +29,6 @@ export default function Intake() {
   const workspaces = user.coolers || user.memberships?.map((membership) => membership.cooler) || [];
   const cooler = workspaces.find((workspace) => String(workspace.id) === String(user.active_cooler_id));
 
-  // The register does not depend on the collection date, so it keeps its own
-  // key: picking another day refetches only that day's ledger.
   const farmersQuery = useQuery({
     queryKey: ["farmers", "picker", workspaceId],
     queryFn: getFarmers,

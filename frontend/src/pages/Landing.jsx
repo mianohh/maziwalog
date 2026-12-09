@@ -92,7 +92,7 @@ export default function Landing() {
   return (
     <div className="lp-root">
 
-      {/* ══════════════ NAVBAR ══════════════ */}
+      {/* ## NAVBAR */}
       <nav className="lp-nav" aria-label="Site navigation">
         <div className="lp-nav-inner">
           <Link to="/" aria-label="MaziwaLog home">
@@ -118,7 +118,7 @@ export default function Landing() {
         </div>
       </nav>
 
-      {/* ══════════════ HERO — full-width photo, centered copy ══════════════ */}
+      {/* ## HERO — full-width photo, centered copy */}
       <header className="lp-hero">
         <div className="lp-hero-inner">
           <div className="lp-eyebrow-pill">Kenyan Dairy Cooperatives</div>
@@ -155,7 +155,7 @@ export default function Landing() {
         </div>
       </header>
 
-      {/* ══════════════ FEATURES ══════════════ */}
+      {/* ## FEATURES */}
       <section className="lp-section" id="features">
         <div className="lp-container">
           <div className="lp-section-head">
@@ -179,7 +179,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ══════════════ ABOUT PHOTO + CHECKLIST ══════════════ */}
+      {/* ## ABOUT PHOTO + CHECKLIST */}
       <section className="lp-section lp-section-alt">
         <div className="lp-container">
           <div className="lp-about-row">
@@ -215,7 +215,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ══════════════ HOW IT WORKS ══════════════ */}
+      {/* ## HOW IT WORKS */}
       <section className="lp-section" id="how-it-works">
         <div className="lp-container">
           <div className="lp-section-head">
@@ -235,7 +235,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ══════════════ TRUST BAND (dark pine) ══════════════ */}
+      {/* ## TRUST BAND (dark pine) */}
       <section className="lp-dark-band" id="security">
         <div className="lp-container">
           <div className="lp-dark-row">
@@ -268,7 +268,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ══════════════ CLOSING CTA (dark pine) ══════════════ */}
+      {/* ## CLOSING CTA (dark pine) */}
       <section className="lp-cta-band">
         <div className="lp-container lp-cta-inner">
           <h2 className="lp-dark-h2">Ready to retire the paper slip?</h2>
@@ -292,7 +292,7 @@ export default function Landing() {
         </div>
       </section>
 
-      {/* ══════════════ FOOTER ══════════════ */}
+      {/* ## FOOTER */}
       <footer className="lp-footer">
         <div className="lp-container">
           <div className="lp-footer-row">

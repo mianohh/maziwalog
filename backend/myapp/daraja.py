@@ -1,3 +1,5 @@
+"""Safaricom Daraja 2.0 client: OAuth, STK Push and status query."""
+
 import base64
 import time
 
@@ -10,9 +12,7 @@ TOKEN_CACHE_KEY = "daraja_oauth_token"
 TOKEN_TTL_SECONDS = 3400
 REQUEST_ATTEMPTS = 3
 REQUEST_BACKOFF_SECONDS = 1.5
-# (connect, read) — a hung Daraja socket must not occupy a gunicorn worker for
-# longer than the worker timeout allows.
-REQUEST_TIMEOUT = (5, 15)
+REQUEST_TIMEOUT = (5, 15)  ## (connect, read); never outlive a gunicorn worker.
 
 
 class DarajaError(RuntimeError):
@@ -48,7 +48,6 @@ class DarajaClient:
                     time.sleep(REQUEST_BACKOFF_SECONDS * attempt)
         raise last_exc
 
-    # OAuth
     def get_access_token(self) -> str:
         cached_token = cache.get(TOKEN_CACHE_KEY)
         if cached_token:
@@ -69,8 +68,7 @@ class DarajaClient:
 
     @staticmethod
     def _generate_password(shortcode: str, passkey: str):
-        # Daraja validates the timestamp against East African Time; Render runs
-        # on UTC, and a three-hour-old timestamp is rejected as invalid.
+        ## Daraja checks the timestamp in EAT; a UTC one is rejected.
         timestamp = timezone.localtime().strftime("%Y%m%d%H%M%S")
         raw = f"{shortcode}{passkey}{timestamp}".encode("utf-8")
         return base64.b64encode(raw).decode("utf-8"), timestamp
@@ -79,7 +77,6 @@ class DarajaClient:
     def _headers(token: str) -> dict:
         return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
-    # -- STK Push -------------------------------------------------------
     def initiate_stk_push(self, phone: str, amount, account_ref: str, desc: str) -> dict:
         token = self.get_access_token()
         password, timestamp = self._generate_password(self.shortcode, self.passkey)
@@ -93,13 +90,12 @@ class DarajaClient:
             "PartyB": self.shortcode,
             "PhoneNumber": phone,
             "CallBackURL": self.callback_url,
-            "AccountReference": account_ref[:12],   # <= 12 chars on the statement
-            "TransactionDesc": desc[:13],           # <= 13 chars on the PIN prompt
+            "AccountReference": account_ref[:12],   ## statement line limit
+            "TransactionDesc": desc[:13],           ## PIN prompt line limit
         }
         try:
-            # No retries here: a request that timed out after reaching
-            # Safaricom would prompt the farmer a second time, and the two
-            # CheckoutRequestIDs would both be pending on our side.
+            ## Never retry: a late push would prompt the farmer twice and leave
+            ## two CheckoutRequestIDs pending on our side.
             res = self._request(
                 "POST",
                 f"{self.base_url}/mpesa/stkpush/v1/processrequest",
@@ -119,7 +115,6 @@ class DarajaClient:
             )
         return body
 
-    # -- STK Query (fallback poller) ------------------------------------
     def query_stk_status(self, checkout_request_id: str) -> dict:
         token = self.get_access_token()
         password, timestamp = self._generate_password(self.shortcode, self.passkey)

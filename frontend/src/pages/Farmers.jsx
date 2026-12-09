@@ -18,9 +18,8 @@ export default function Farmers() {
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
 
-  // Typing must not fire a request per keystroke, but the search also has to
-  // reach the server: only one page of the register is downloaded at a time,
-  // so filtering locally would search a fraction of the members.
+  // ## Debounce: only one page of the register is downloaded, so the search
+  // ## cannot run locally.
   useEffect(() => {
     const timer = window.setTimeout(() => setSearch(query.trim()), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
@@ -31,8 +30,6 @@ export default function Farmers() {
     queryFn: ({ pageParam }) => getFarmers({ page: pageParam, search }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.next ? lastPage.page + 1 : undefined),
-    // Keeps the current rows on screen while the next search resolves, so
-    // filtering does not flash a skeleton on every keystroke.
     placeholderData: keepPreviousData,
   });
 
@@ -57,8 +54,6 @@ export default function Farmers() {
           return { ...current, pages };
         },
       );
-      // Settles ordering and drops the row again if it does not match the
-      // search that was active while it was created.
       queryClient.invalidateQueries({ queryKey: ["farmers", "register", workspaceId] });
       setForm(initialForm);
       setNotice(`${farmer.full_name} has been added to the farmer register.`);

@@ -22,8 +22,6 @@ export default function Credits() {
   const workspaces = user.coolers || user.memberships?.map((membership) => membership.cooler) || [];
   const cooler = workspaces.find((workspace) => String(workspace.id) === String(user.active_cooler_id));
 
-  // Shared with Intake, Payments and the register, so switching between those
-  // pages reuses one response instead of refetching the register each time.
   const farmersQuery = useQuery({
     queryKey: ["farmers", "picker", workspaceId],
     queryFn: getFarmers,
@@ -36,8 +34,6 @@ export default function Credits() {
   const recordCredit = useMutation({
     mutationFn: createCredit,
     onSuccess: (credit) => {
-      // Written straight into the cache: the ledger updates without waiting
-      // on a follow-up GET.
       queryClient.setQueryData(["credits", workspaceId], (current) => ({
         ...current,
         transactions: [credit, ...(current?.transactions || [])],

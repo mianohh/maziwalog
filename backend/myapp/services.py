@@ -23,9 +23,7 @@ from .models import (
 ZERO = Decimal("0.00")
 
 
-# ---------------------------------------------------------------------------
-# Registration helpers (shared by the REST API and the allauth signup form)
-# ---------------------------------------------------------------------------
+## Registration helpers (shared by the REST API and the allauth signup form)
 
 
 def next_member_number(cooler) -> str:
@@ -59,7 +57,7 @@ def attach_membership(user, cooler, role: str, phone: str = "") -> Membership:
         return existing
 
     with transaction.atomic():
-        # Serialise member-number allocation per cooler.
+        ## Lock the cooler row so member numbers cannot collide.
         Cooler.objects.select_for_update().filter(pk=cooler.pk).first()
         membership = Membership.objects.create(user=user, cooler=cooler, role=role)
         if role == Membership.Role.FARMER and not Farmer.objects.filter(
@@ -247,9 +245,8 @@ def farmer_summaries(cooler, year: int, month: int) -> list:
 
 def cooler_dashboard_stats(cooler) -> dict:
     """Roll-up numbers for the manager home screen (all queries tenant-scoped)."""
-    # timezone.localdate() rather than date.today(): the server clock is UTC on
-    # Render, so `today` would stay on yesterday's date until 03:00 EAT and the
-    # morning intake would vanish from the dashboard.
+    ## localdate, not date.today(): Render's clock is UTC, so `today` would
+    ## stay on yesterday's date until 03:00 EAT.
     today = timezone.localdate()
     month_start = today.replace(day=1)
 
@@ -280,8 +277,6 @@ def cooler_dashboard_stats(cooler) -> dict:
         "litres_month": litres_month,
         "credit_month": credit_month,
         "credit_outstanding": credit_outstanding,
-        # Same summary pass the credit figure came from — computing it again in
-        # the view would double every aggregate query on the busiest screen.
         "gross_month": sum((s["gross_kes"] for s in summaries), ZERO),
         "rate": DailyMilkRate.rate_for(cooler),
         "pending_statements": MonthlyStatement.objects.filter(
@@ -293,9 +288,7 @@ def cooler_dashboard_stats(cooler) -> dict:
     }
 
 
-# ---------------------------------------------------------------------------
-# M-Pesa (Daraja) initiation
-# ---------------------------------------------------------------------------
+## M-Pesa (Daraja) initiation
 
 
 def initiate_stk_push(*, cooler, farmer, phone, amount, purpose, user=None):

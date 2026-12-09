@@ -14,9 +14,7 @@ from django.db import models
 from django.utils import timezone
 
 
-# ---------------------------------------------------------------------------
-# Custom user & cooler role membership
-# ---------------------------------------------------------------------------
+## Custom user & cooler role membership
 
 
 class UserManager(BaseUserManager):
@@ -83,9 +81,7 @@ class Membership(models.Model):
         return f"{self.user.email} - {self.cooler.name} ({self.role})"
 
 
-# ---------------------------------------------------------------------------
-# Multi-tenant cooler & milk rate models
-# ---------------------------------------------------------------------------
+## Multi-tenant cooler & milk rate models
 
 
 class Cooler(models.Model):
@@ -138,9 +134,7 @@ class DailyMilkRate(models.Model):
         return rate.rate_per_litre_kes if rate else Decimal("50.00")
 
 
-# ---------------------------------------------------------------------------
-# Farmers, intake, store credit & monthly statements
-# ---------------------------------------------------------------------------
+## Farmers, intake, store credit & monthly statements
 
 
 class Farmer(models.Model):
@@ -206,8 +200,7 @@ class MilkIntake(models.Model):
         unique_together = ("farmer", "collection_date", "session")
         ordering = ["-collection_date", "-created_at"]
         indexes = [
-            # Dashboard/ledger screens filter by cooler + date on every load;
-            # without this the whole intake table is scanned per request.
+            ## cooler + date is what every dashboard load filters on.
             models.Index(fields=["cooler", "collection_date"], name="intake_cooler_date"),
         ]
 
@@ -304,8 +297,7 @@ class MonthlyStatement(models.Model):
         unique_together = ("farmer", "year", "month")
         ordering = ["-year", "-month"]
         indexes = [
-            # Statement lists filter cooler + year + month; the unique key
-            # starts at farmer, so it cannot serve this lookup.
+            ## The unique key starts at farmer, so it cannot serve this lookup.
             models.Index(
                 fields=["cooler", "year", "month"], name="stmt_cooler_year_month"
             ),
@@ -319,9 +311,7 @@ class MonthlyStatement(models.Model):
         return timezone.datetime(self.year, self.month, 1).strftime("%B %Y")
 
 
-# ---------------------------------------------------------------------------
-# Idempotent M-Pesa transaction model
-# ---------------------------------------------------------------------------
+## Idempotent M-Pesa transaction model
 
 
 MPESA_ACCOUNT_REFERENCE = "Maziwalog"
@@ -363,8 +353,7 @@ class MpesaTransaction(models.Model):
 
     class Meta:
         indexes = [
-            # Payment history and the "pending payments" counter both scope by
-            # cooler and status.
+            ## Payment history and the pending-payment counter scope by both.
             models.Index(
                 fields=["cooler", "status", "created_at"], name="mpesa_cooler_status"
             ),
@@ -374,9 +363,7 @@ class MpesaTransaction(models.Model):
         return f"{self.account_reference} KES {self.amount_kes} [{self.status}]"
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+## Helpers
 
 
 def normalize_msisdn(raw: str) -> str:
@@ -392,6 +379,6 @@ def normalize_msisdn(raw: str) -> str:
         digits = "254" + digits
     elif digits.startswith("254") and len(digits) == 12:
         pass
-    elif digits.startswith("54") and len(digits) == 12:  # +254 mistakenly split
+    elif digits.startswith("54") and len(digits) == 12:  ## +254 mistakenly split
         digits = "254" + digits[2:]
     return digits
