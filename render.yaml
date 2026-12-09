@@ -1,13 +1,24 @@
+# Render blueprint for MaziwaLog.
+#
+# Two services:
+#   * maziwalog        — Django REST API + admin + OAuth/payment callbacks
+#   * maziwalog-frontend — static React SPA
+#
+# The API origin is https://maziwalog.onrender.com; the SPA origin is
+# https://maziwalog-frontend.onrender.com. Every CORS/CSRF/ALLOWED_HOSTS entry
+# below is derived from those two hosts, so if a service is renamed these
+# values must be updated together.
+
 services:
   - type: web
-    name: maziwalog-api
+    name: maziwalog
     runtime: python
     rootDir: backend
     region: singapore
     plan: starter
-    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --no-input
+    buildCommand: pip install -r requirements.txt && python manage.py check --deploy && python manage.py collectstatic --no-input
     preDeployCommand: python manage.py migrate --noinput
-    startCommand: gunicorn maziwalog.wsgi:application --bind 0.0.0.0:$PORT
+    startCommand: gunicorn maziwalog.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60 --access-logfile - --error-logfile -
     healthCheckPath: /health/
     envVars:
       - key: PYTHON_VERSION
@@ -26,14 +37,10 @@ services:
         sync: false
       - key: TIDB_PASSWORD
         sync: false
-      - key: TIDB_SSL
-        value: "true"
-      - key: TIDB_SSL_MODE
-        value: VERIFY_IDENTITY
       - key: TIDB_SSL_CA_CERT
         sync: false
       - key: ALLOWED_HOSTS
-        value: maziwalog.onrender.com,maziwalog-api.onrender.com
+        value: maziwalog.onrender.com
       - key: FRONTEND_ORIGIN
         value: https://maziwalog-frontend.onrender.com
       - key: SITE_ID
@@ -41,11 +48,14 @@ services:
       - key: CORS_ALLOWED_ORIGINS
         value: https://maziwalog-frontend.onrender.com
       - key: CSRF_TRUSTED_ORIGINS
-        value: https://maziwalog-frontend.onrender.com,https://maziwalog-api.onrender.com
+        value: https://maziwalog-frontend.onrender.com,https://maziwalog.onrender.com
+      # Flip to "production" once the Daraja app itself is on go-live.
       - key: DARAJA_ENV
         value: sandbox
       - key: DARAJA_CALLBACK_URL
-        value: https://maziwalog-api.onrender.com/payments/daraja/callback/
+        value: https://maziwalog.onrender.com/payments/daraja/callback/
+      # Optional webhook hardening: append ?secret=<value> to
+      # DARAJA_CALLBACK_URL and the endpoint then rejects unsigned posts.
       - key: DARAJA_CALLBACK_SECRET
         sync: false
       - key: GOOGLE_CLIENT_ID
@@ -59,6 +69,18 @@ services:
       - key: DARAJA_SHORTCODE
         sync: false
       - key: DARAJA_PASSKEY
+        sync: false
+      # Password reset mail. Without these the API falls back to the console
+      # backend and reset links land in the Render logs instead of inboxes.
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
         sync: false
 
   - type: web
