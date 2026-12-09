@@ -20,18 +20,19 @@ Business (cooler-scoped via X-Cooler-ID)
 """
 
 import calendar
-import re
 from datetime import date
 from decimal import Decimal
 
 from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.tokens import default_token_generator
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from rest_framework import status
@@ -39,6 +40,7 @@ from rest_framework.authentication import SessionAuthentication
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .. import services
@@ -53,7 +55,6 @@ from ..models import (
     MpesaTransaction,
     StoreCreditTransaction,
     User,
-    normalize_msisdn,
 )
 from .permissions import FARMER_CLERK, MANAGER_CLERK, HasRole, IsCoolerMember, IsWriteRole
 from .serializers import (
@@ -84,16 +85,11 @@ def _issue_token(user) -> str:
 
 
 def _require_cooler(request):
-    # Imported lazily to avoid myapp.views <-> myapp.forms import cycle at load.
-    from ..views import _require_cooler as impl
-
-    return impl(request)
-
-
-def _initiate_stk(**kwargs):
-    from ..views import _initiate_stk as impl
-
-    return impl(**kwargs)
+    """Return the active tenant workspace or raise 404."""
+    cooler = getattr(request, "cooler", None)
+    if cooler is None:
+        raise Http404("No cooler workspace is active for this account.")
+    return cooler
 
 
 def _identity_response(user, request, token_key=None, http_status=status.HTTP_200_OK):
@@ -102,33 +98,13 @@ def _identity_response(user, request, token_key=None, http_status=status.HTTP_20
 
 
 def _next_member_number(cooler) -> str:
-    pattern = re.compile(rf"^{re.escape(cooler.account_prefix)}-(\d+)$")
-    highest = 0
-    for number in Farmer.objects.filter(cooler=cooler).values_list("member_number", flat=True):
-        match = pattern.match(number or "")
-        if match:
-            highest = max(highest, int(match.group(1)))
-    return f"{cooler.account_prefix}-{highest + 1:04d}"
+    """Allocation lives in services so the API and allauth signup agree."""
+    return services.next_member_number(cooler)
 
 
 def _attach_membership(user, cooler, role, phone=""):
     """Create membership and, for farmers, the linked profile."""
-    if Membership.objects.filter(user=user, cooler=cooler).exists():
-        return Membership.objects.get(user=user, cooler=cooler)
-    with transaction.atomic():
-        membership = Membership.objects.create(user=user, cooler=cooler, role=role)
-        if role == Membership.Role.FARMER and not hasattr(user, "farmer_profile"):
-            Farmer.objects.create(
-                cooler=cooler,
-                user=user,
-                member_number=_next_member_number(cooler),
-                full_name=user.full_name or user.email,
-                phone_number=normalize_msisdn(phone or user.phone_number or ""),
-            )
-            if phone:
-                user.phone_number = normalize_msisdn(phone)
-                user.save(update_fields=["phone_number"])
-    return membership
+    return services.attach_membership(user, cooler, role, phone=phone)
 
 
 # ---------------------------------------------------------------------------
@@ -141,6 +117,8 @@ class ObtainToken(APIView):
 
     authentication_classes = []
     permission_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request):
         email = (request.data.get("email") or "").strip()
@@ -206,29 +184,34 @@ class Register(APIView):
 
     authentication_classes = []
     permission_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         try:
-            user = User.objects.create_user(
-                email=data["email"],
-                password=data["password"],
-                full_name=data["full_name"],
-                phone_number=data.get("phone_number") or "",
-            )
+            # One transaction: a duplicate email must not leave an orphaned
+            # account behind that has no workspace.
+            with transaction.atomic():
+                user = User.objects.create_user(
+                    email=data["email"],
+                    password=data["password"],
+                    full_name=data["full_name"],
+                    phone_number=data.get("phone_number") or "",
+                )
+                _attach_membership(
+                    user,
+                    data["cooler"],
+                    data["account_type"],
+                    phone=data.get("phone_number") or "",
+                )
         except IntegrityError:
             return Response(
                 {"email": ["An account with this email already exists."]},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        _attach_membership(
-            user,
-            data["cooler"],
-            data["account_type"],
-            phone=data.get("phone_number") or "",
-        )
         # Middleware needs a cooler on this request; emulate selection.
         request.cooler = data["cooler"]
         request.membership = Membership.objects.filter(
@@ -309,6 +292,8 @@ class PasswordReset(APIView):
 
     authentication_classes = []
     permission_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth-strict"
 
     def post(self, request):
         serializer = PasswordResetSerializer(data=request.data)
@@ -338,6 +323,8 @@ class PasswordResetConfirm(APIView):
 
     authentication_classes = []
     permission_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "auth"
 
     def post(self, request, uid, token):
         serializer = PasswordResetConfirmSerializer(data=request.data)
@@ -357,6 +344,9 @@ class PasswordResetConfirm(APIView):
             )
         user.set_password(serializer.validated_data["password"])
         user.save(update_fields=["password"])
+        # A password reset is also how a user evicts an attacker: revoke every
+        # API token issued to the account, or the old token keeps working.
+        Token.objects.filter(user=user).delete()
         return Response({"detail": "Password updated. You can sign in now."})
 
 
@@ -384,7 +374,7 @@ class Dashboard(APIView):
         from django.db.models import Sum
 
         cooler = _require_cooler(request)
-        today = date.today()
+        today = timezone.localdate()
         stats = services.cooler_dashboard_stats(cooler)
         rejected_today = (
             MilkIntake.objects.filter(cooler=cooler, collection_date=today).aggregate(
@@ -392,9 +382,6 @@ class Dashboard(APIView):
             )["total"]
             or Decimal("0.00")
         )
-        gross_month = Decimal("0.00")
-        for row in services.farmer_summaries(cooler, today.year, today.month):
-            gross_month += row["gross_kes"]
         recent = MilkIntake.objects.filter(cooler=cooler).select_related("farmer")[:12]
         return Response(
             {
@@ -402,7 +389,7 @@ class Dashboard(APIView):
                 "stats": {
                     "litres_today": stats["litres_today"],
                     "rejected_today": rejected_today,
-                    "gross_month": gross_month,
+                    "gross_month": stats["gross_month"],
                     "litres_month": stats["litres_month"],
                     "shop_balance": stats["credit_outstanding"],
                     "farmers": stats["farmers"],
@@ -524,7 +511,7 @@ class IntakeListCreate(APIView):
         intake = MilkIntake(
             cooler=cooler,
             farmer=farmer,
-            collection_date=data.get("collection_date") or date.today(),
+            collection_date=data.get("collection_date") or timezone.localdate(),
             session=data["session"],
             accepted_litres=data["accepted_litres"],
             rejected_litres=data.get("rejected_litres") or Decimal("0.00"),
@@ -581,7 +568,7 @@ class StoreCreditListCreate(APIView):
             quantity=data["quantity"],
             unit_price_kes=data["unit_price_kes"],
             recorded_by=request.user,
-            transaction_date=data.get("transaction_date") or date.today(),
+            transaction_date=data.get("transaction_date") or timezone.localdate(),
         )
         txn.save()
         return Response(StoreCreditSerializer(txn).data, status=status.HTTP_201_CREATED)
@@ -600,7 +587,7 @@ class StatementListCreate(APIView):
 
     def get(self, request):
         cooler = _require_cooler(request)
-        today = date.today()
+        today = timezone.localdate()
         try:
             year = int(request.query_params.get("year", today.year))
             month = int(request.query_params.get("month", today.month))
@@ -651,7 +638,7 @@ class StatementListCreate(APIView):
 
     def post(self, request):
         cooler = _require_cooler(request)
-        today = date.today()
+        today = timezone.localdate()
         try:
             year = int(request.data.get("year", today.year))
             month = int(request.data.get("month", today.month))
@@ -770,7 +757,7 @@ class FarmerSummary(APIView):
         farmer = get_object_or_404(
             Farmer, cooler=cooler, member_number=member_no, is_active=True
         )
-        today = date.today()
+        today = timezone.localdate()
         summary = services.farmer_summary(farmer, today.year, today.month)
         return Response(FarmerSummarySerializer(summary).data)
 
@@ -815,7 +802,7 @@ class CoolerRates(APIView):
         try:
             rate_value = Decimal(str(rate))
             effective = (
-                date.fromisoformat(effective_date) if effective_date else date.today()
+                date.fromisoformat(effective_date) if effective_date else timezone.localdate()
             )
         except Exception:
             return Response(
@@ -865,7 +852,7 @@ class FarmerPortal(APIView):
                 {"detail": "Your account is not linked to a farmer profile."},
                 status=status.HTTP_403_FORBIDDEN,
             )
-        today = date.today()
+        today = timezone.localdate()
         summary = services.farmer_summary(farmer, today.year, today.month)
         intakes = MilkIntake.objects.filter(farmer=farmer)[:15]
         credits = StoreCreditTransaction.objects.filter(farmer=farmer)[:15]
@@ -930,7 +917,7 @@ class StkPush(APIView):
             )
 
         try:
-            txn = _initiate_stk(
+            txn = services.initiate_stk_push(
                 cooler=cooler,
                 farmer=farmer,
                 phone=data["phone"],
@@ -966,9 +953,19 @@ class PaymentStatus(APIView):
         )
 
         if txn.status == MpesaTransaction.Status.PENDING:
-            try:
-                result = DarajaClient().query_stk_status(txn.checkout_request_id)
-            except DarajaError:
+            # The SPA polls this endpoint; without a cooldown every poll would
+            # hold a worker for a synchronous Daraja round trip (and Daraja
+            # rate-limits us). 15s between attempts is far faster than a human
+            # needs and keeps the callback as the source of truth.
+            cooldown_key = f"stk-poll:{txn.checkout_request_id}"
+            if not cache.get(cooldown_key):
+                try:
+                    result = DarajaClient().query_stk_status(txn.checkout_request_id)
+                    cache.set(cooldown_key, True, 15)
+                except DarajaError:
+                    result = None
+                    cache.set(cooldown_key, True, 5)
+            else:
                 result = None
             if result and result.get("ResultCode") is not None:
                 code = int(result["ResultCode"])

@@ -1,19 +1,83 @@
+import re
 from datetime import date, datetime
 from decimal import Decimal
 
+from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from .daraja import DarajaClient, DarajaError
 from .models import (
+    MPESA_ACCOUNT_REFERENCE,
+    Cooler,
     DailyMilkRate,
     Farmer,
+    Membership,
     MilkIntake,
     MpesaTransaction,
     MonthlyStatement,
     StoreCreditTransaction,
+    normalize_msisdn,
 )
 
 ZERO = Decimal("0.00")
+
+
+# ---------------------------------------------------------------------------
+# Registration helpers (shared by the REST API and the allauth signup form)
+# ---------------------------------------------------------------------------
+
+
+def next_member_number(cooler) -> str:
+    """
+    Next free ``<PREFIX>-0001`` number for one cooler.
+
+    The cooler row is locked for the duration of the caller's transaction so
+    two simultaneous registrations cannot hand out the same number; the
+    database's unique constraint on (cooler, member_number) is the backstop.
+    """
+    pattern = re.compile(rf"^{re.escape(cooler.account_prefix)}-(\d+)$")
+    highest = 0
+    for number in Farmer.objects.filter(cooler=cooler).values_list(
+        "member_number", flat=True
+    ):
+        match = pattern.match(number or "")
+        if match:
+            highest = max(highest, int(match.group(1)))
+    return f"{cooler.account_prefix}-{highest + 1:04d}"
+
+
+def attach_membership(user, cooler, role: str, phone: str = "") -> Membership:
+    """
+    Add ``user`` to ``cooler`` with ``role``, creating the farmer profile too.
+
+    Raises IntegrityError when the membership already exists, so callers can
+    turn it into a user-facing message.
+    """
+    existing = Membership.objects.filter(user=user, cooler=cooler).first()
+    if existing is not None:
+        return existing
+
+    with transaction.atomic():
+        # Serialise member-number allocation per cooler.
+        Cooler.objects.select_for_update().filter(pk=cooler.pk).first()
+        membership = Membership.objects.create(user=user, cooler=cooler, role=role)
+        if role == Membership.Role.FARMER and not Farmer.objects.filter(
+            user=user
+        ).exists():
+            Farmer.objects.create(
+                cooler=cooler,
+                user=user,
+                member_number=next_member_number(cooler),
+                full_name=user.full_name or user.email,
+                phone_number=normalize_msisdn(phone or user.phone_number or ""),
+            )
+        if phone:
+            normalized = normalize_msisdn(phone)
+            if user.phone_number != normalized:
+                user.phone_number = normalized
+                user.save(update_fields=["phone_number"])
+    return membership
 
 
 def month_bounds(year: int, month: int):
@@ -183,7 +247,10 @@ def farmer_summaries(cooler, year: int, month: int) -> list:
 
 def cooler_dashboard_stats(cooler) -> dict:
     """Roll-up numbers for the manager home screen (all queries tenant-scoped)."""
-    today = date.today()
+    # timezone.localdate() rather than date.today(): the server clock is UTC on
+    # Render, so `today` would stay on yesterday's date until 03:00 EAT and the
+    # morning intake would vanish from the dashboard.
+    today = timezone.localdate()
     month_start = today.replace(day=1)
 
     litres_today = (
@@ -213,6 +280,9 @@ def cooler_dashboard_stats(cooler) -> dict:
         "litres_month": litres_month,
         "credit_month": credit_month,
         "credit_outstanding": credit_outstanding,
+        # Same summary pass the credit figure came from — computing it again in
+        # the view would double every aggregate query on the busiest screen.
+        "gross_month": sum((s["gross_kes"] for s in summaries), ZERO),
         "rate": DailyMilkRate.rate_for(cooler),
         "pending_statements": MonthlyStatement.objects.filter(
             cooler=cooler, payout_status=MonthlyStatement.PayoutStatus.PENDING
@@ -221,3 +291,41 @@ def cooler_dashboard_stats(cooler) -> dict:
             cooler=cooler, status=MpesaTransaction.Status.PENDING
         ).count(),
     }
+
+
+# ---------------------------------------------------------------------------
+# M-Pesa (Daraja) initiation
+# ---------------------------------------------------------------------------
+
+
+def initiate_stk_push(*, cooler, farmer, phone, amount, purpose, user=None):
+    """
+    Call Daraja, then persist the transaction keyed on the unique
+    ``CheckoutRequestID``. The webhook and the status poller both reconcile
+    against this row, so it must exist before either can find it.
+    """
+    account_ref = MPESA_ACCOUNT_REFERENCE
+    response = DarajaClient().initiate_stk_push(
+        phone=phone,
+        amount=int(amount),
+        account_ref=account_ref,
+        desc="Store debt" if purpose == MpesaTransaction.Purpose.STORE_DEBT else "Subscription",
+    )
+    checkout_id = response.get("CheckoutRequestID")
+    merchant_id = response.get("MerchantRequestID")
+    if not checkout_id:
+        raise DarajaError(f"Unexpected Daraja response: {response}")
+    txn, _ = MpesaTransaction.objects.update_or_create(
+        checkout_request_id=checkout_id,
+        defaults={
+            "cooler": cooler,
+            "farmer": farmer,
+            "purpose": purpose,
+            "amount_kes": amount,
+            "phone_number": phone,
+            "account_reference": account_ref,
+            "merchant_request_id": merchant_id or "",
+            "status": MpesaTransaction.Status.PENDING,
+        },
+    )
+    return txn
