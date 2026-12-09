@@ -86,7 +86,7 @@ export default function Statements() {
           <div className="stat-card stat-card-inline"><div className="stat-icon tone-blue"><FileText size={18} /></div><div className="stat-copy"><span>Accepted milk</span><strong>{formatLitres(data.totals.litres)}</strong></div></div>
           <div className="stat-card stat-card-inline"><div className="stat-icon tone-green"><ClipboardCheck size={18} /></div><div className="stat-copy"><span>Gross earnings</span><strong>{formatKES(data.totals.gross)}</strong></div></div>
           <div className="stat-card stat-card-inline"><div className="stat-icon tone-amber"><Wallet size={18} /></div><div className="stat-copy"><span>Store credit deducted</span><strong>{formatKES(data.totals.credit)}</strong></div></div>
-          <div className="stat-card stat-card-inline"><div className="stat-icon tone-purple"><Wallet size={18} /></div><div className="stat-copy"><span>Net payout</span><strong>{formatKES(data.totals.net)}</strong></div></div>
+          <div className="stat-card stat-card-inline"><div className="stat-icon tone-green"><Wallet size={18} /></div><div className="stat-copy"><span>Net payout</span><strong>{formatKES(data.totals.net)}</strong></div></div>
         </div>
       )}
       <Panel title={`${MONTHS[Number(month) - 1]} ${year}`} description="Review each farmer’s reconciliation and record co-op payout receipts.">

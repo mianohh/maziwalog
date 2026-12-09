@@ -1,16 +1,18 @@
 /*
-  MaziwaLog — Fluid liquid cream theme
-  Layered warm shadows · Organic surfaces · Spring motion · DM Sans + DM Mono
+  MaziwaLog — Warm tactile light theme
+  Creamy paper surfaces · Frosted glass panels · Forest pine anchors
+  Mona Sans (display) · Commissioner (UI copy) · Red Hat Mono (figures)
 */
 
 :root {
   /* ── Brand greens ── */
   --ml-pine:        #1A3328;
+  --ml-pine-deep:   #0D2B1E;
   --ml-forest:      #1F3D2E;
   --ml-emerald:     #1A5C3A;
   --ml-jade:        #22865A;
   --ml-sage:        #3BAA72;
-  --ml-mint:        #D6F5E6;
+  --ml-mint:        #7EDBA7;
 
   /* Emerald scale for landing dark sections */
   --emerald-950: #022c22;
@@ -25,10 +27,10 @@
   --emerald-100: #d1fae5;
   --emerald-50:  #ecfdf5;
 
-  /* ── Cream palette — the liquid ivory base ── */
+  /* ── Cream palette — the warm parchment base ── */
   --cream-50:    #FEFCF7;   /* page bg — warm parchment */
-  --cream-100:   #FDF8EF;   /* alt surface */
-  --cream-150:   #F9F2E5;   /* hover state bg */
+  --cream-100:   #F9F2E5;   /* alt surface */
+  --cream-150:   #FDF8EF;   /* hover state bg */
   --cream-200:   #F3EADA;   /* raised dividers */
   --cream-300:   #E6D9C5;   /* borders */
   --cream-400:   #D4C4AC;   /* strong borders / mid shadow */
@@ -43,11 +45,11 @@
   --ink-400:  #9C8B7A;
   --ink-300:  #C2B4A4;
 
-  /* ── Status ── */
-  --ml-ok-bg:    #ECFDF5; --ml-ok-fg:   #14532D; --ml-ok-bd:   #6EE7B7;
-  --ml-warn-bg:  #FFFBEB; --ml-warn-fg: #78350F; --ml-warn-bd: #FCD34D;
-  --ml-err-bg:   #FFF1F0; --ml-err-fg:  #991B1B; --ml-err-bd:  #FECACA;
-  --ml-info-bg:  #EFF6FF; --ml-info-fg: #1E40AF; --ml-info-bd: #BFDBFE;
+  /* ── Status — accessible container / border / text triads ── */
+  --ml-ok-bg:    #EBF7F1; --ml-ok-fg:   #1A5C3A; --ml-ok-bd:   #B7E4CC;
+  --ml-warn-bg:  #FFFBEB; --ml-warn-fg: #B45309; --ml-warn-bd: #FDE68A;
+  --ml-err-bg:   #FEE2E2; --ml-err-fg:  #B91C1C; --ml-err-bd:  #FCA5A5;
+  --ml-info-bg:  #EFF6FF; --ml-info-fg: #1D4ED8; --ml-info-bd: #BFDBFE;
 
   /* ── Semantic ── */
   --bg:          var(--cream-50);
@@ -69,36 +71,103 @@
   --brand-fg:     #fff;
   --brand-soft:   #EBF7F1;
   --brand-muted:  #D4EEE3;
-  --brand-border: #A4D9C0;
+  --brand-border: #B7E4CC;
 
   --success: var(--ml-ok-fg);  --success-soft: var(--ml-ok-bg);  --success-border: var(--ml-ok-bd);
   --danger:  var(--ml-err-fg); --danger-soft:  var(--ml-err-bg); --danger-border:  var(--ml-err-bd);
   --warning: var(--ml-warn-fg);--warning-soft: var(--ml-warn-bg);--warning-border: var(--ml-warn-bd);
   --info:    var(--ml-info-fg);--info-soft:    var(--ml-info-bg);--info-border:    var(--ml-info-bd);
 
+  /* ── Light semantic palette — surface tiers for panels, drawers and sheets ── */
+  --light-primary:                  #004326;
+  --light-on-primary:               #FFFFFF;
+  --light-primary-container:        #1A5C3A;
+  --light-on-primary-container:     #91D2A7;
+  --light-secondary:                #006C45;
+  --light-on-secondary:             #FFFFFF;
+  --light-secondary-container:      #97F6C1;
+  --light-on-secondary-container:   #00734A;
+  --light-tertiary:                 #632900;
+  --light-on-tertiary:              #FFFFFF;
+  --light-tertiary-container:       #863B00;
+  --light-on-tertiary-container:    #FFB288;
+  --light-error:                    #B91C1C;
+  --light-on-error:                 #FFFFFF;
+  --light-error-container:          #FFDAD6;
+  --light-on-error-container:       #93000B;
+  --light-background:               #FFF8F2;
+  --light-on-background:            #221B0D;
+  --light-surface:                  #FFF8F2;
+  --light-surface-dim:              #E7D8C2;
+  --light-surface-bright:           #FFF8F2;
+  --light-surface-container-lowest: #FFFFFF;
+  --light-surface-container-low:    #FFF2E0;
+  --light-surface-container:        #FBECD6;
+  --light-surface-container-high:   #F5E6D0;
+  --light-surface-container-highest: #EFE1CB;
+  --light-on-surface:               #221B0D;
+  --light-surface-variant:          #DCE5DB;
+  --light-on-surface-variant:       #404942;
+  --light-outline:                  #707971;
+  --light-outline-variant:          #C0C9BF;
+  --light-inverse-surface:          #382F20;
+  --light-inverse-on-surface:       #FEEFD8;
+  --light-inverse-primary:          #93D5AA;
+
   /* Landing page vars */
   --obsidian: #0d1a12;
   --white:    #ffffff;
 
   /* ── Typography ── */
-  --font:    "DM Sans",  system-ui, -apple-system, sans-serif;
-  --display: "DM Sans",  system-ui, -apple-system, sans-serif;
-  --mono:    "DM Mono",  "JetBrains Mono", ui-monospace, monospace;
+  --font:    "Commissioner", system-ui, -apple-system, sans-serif;
+  --display: "Mona Sans", "Commissioner", system-ui, sans-serif;
+  --mono:    "Red Hat Mono", "JetBrains Mono", ui-monospace, monospace;
 
-  /* ── Radii — generously rounded for liquid feel ── */
+  /* ── Type scale — font-size / line-height pairs.
+     Weight and tracking are set per role in App.css:
+       display   Mona Sans 800, tracking -0.022em…-0.025em
+       titles    Mona Sans 700/800
+       body/label Commissioner 400/600/700
+       figures   Red Hat Mono 500/600 with tabular-nums ── */
+  --t-display-lg:      44px;  --t-display-lg-lh:     48px;   /* display-lg-mobile: 32/36 */
+  --t-headline-lg:     24px;  --t-headline-lg-lh:    30px;
+  --t-headline-md:     19px;  --t-headline-md-lh:    24px;
+  --t-title-lg:        15px;  --t-title-lg-lh:       20px;
+  --t-title-md:        14px;  --t-title-md-lh:       20px;
+  --t-body-lg:         15px;  --t-body-lg-lh:        24px;
+  --t-body-md:       13.5px;  --t-body-md-lh:        21px;
+  --t-body-sm:         12px;  --t-body-sm-lh:        18px;
+  --t-label-lg:      13.5px;  --t-label-lg-lh:       18px;
+  --t-label-md:        12px;  --t-label-md-lh:       16px;
+  --t-label-sm:        11px;  --t-label-sm-lh:       14px;
+  --t-mono-lg:         21px;  --t-mono-lg-lh:        26px;
+  --t-mono-md:         14px;  --t-mono-md-lh:        20px;
+  --t-mono-sm:       11.5px;  --t-mono-sm-lh:        16px;
+
+  /* ── Radii — nested scale, inner controls sit inside outer panels ── */
   --r-xs:   4px;
-  --r-sm:   8px;
-  --r-md:   12px;
-  --r-lg:   16px;
-  --r-xl:   22px;
-  --r-2xl:  28px;
+  --r-sm:   6px;
+  --r-md:   10px;
+  --r-lg:   14px;
+  --r-xl:   18px;
+  --r-2xl:  24px;
   --r-full: 9999px;
+
+  /* ── Spacing rhythm — 4px micro-step, 8px base ── */
+  --gutter-xs:  4px;
+  --gutter-sm:  8px;
+  --gutter-md: 12px;
+  --gutter-lg: 16px;
+  --gutter-xl: 20px;
+  --panel-pad:  20px;
+  --page-margin: 28px;
+  --section:     36px;
 
   /* ═══════════════════════════════════════════════
      FLUID SHADOW SYSTEM
-     Neumorphic-inspired: each surface casts both a
-     highlight (top-left) and a shadow (bottom-right)
-     using warm-tinted values.
+     Warm-tinted amber-brown shadows: each surface
+     casts a soft highlight (top) and ambient shadow
+     (bottom) instead of neutral black drop shadows.
      ═══════════════════════════════════════════════ */
 
   /* Ambient page shadow — the lightest layer */
@@ -128,7 +197,7 @@
     0 6px  14px rgba(90,55,10,.07),
     inset 0 1px 0 rgba(255,255,255,.55);
 
-  /* ── Neumorphic press shadow (used on interactive cards) ── */
+  /* ── Recessed press shadow (used on interactive cards) ── */
   --shadow-inset:
     inset 2px 2px 6px rgba(90,55,10,.10),
     inset -2px -2px 6px rgba(255,255,255,.75);
@@ -138,11 +207,14 @@
   --glass-border: rgba(255, 255, 255, 0.55);
   --glass-blur:   blur(18px) saturate(1.4);
 
-  /* ── Motion ── */
-  --ease:        180ms ease;
-  --ease-out:    220ms cubic-bezier(0.0, 0.0, 0.2, 1);
-  --ease-spring: 320ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-bounce: 400ms cubic-bezier(0.68, -0.4, 0.27, 1.55);
+  /* ── Motion ──
+     state-change 150ms ease-out · spring-tap 240ms spring curve
+     surface-enter 220ms decelerate · shimmer 1400ms ease-in-out */
+  --ease:          150ms ease-out;
+  --ease-out:      150ms ease-out;
+  --ease-spring:   240ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-surface:  220ms cubic-bezier(0.4, 0, 0.2, 1);
+  --shimmer:       1400ms ease-in-out;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
