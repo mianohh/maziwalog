@@ -205,6 +205,11 @@ class MilkIntake(models.Model):
     class Meta:
         unique_together = ("farmer", "collection_date", "session")
         ordering = ["-collection_date", "-created_at"]
+        indexes = [
+            # Dashboard/ledger screens filter by cooler + date on every load;
+            # without this the whole intake table is scanned per request.
+            models.Index(fields=["cooler", "collection_date"], name="intake_cooler_date"),
+        ]
 
     def __str__(self):
         return (
@@ -244,6 +249,11 @@ class StoreCreditTransaction(models.Model):
 
     class Meta:
         ordering = ["-transaction_date", "-id"]
+        indexes = [
+            models.Index(
+                fields=["cooler", "transaction_date"], name="credit_cooler_date"
+            ),
+        ]
 
     def __str__(self):
         return f"{self.farmer.member_number}: {self.item_name} KES {self.total_amount_kes}"
@@ -293,6 +303,13 @@ class MonthlyStatement(models.Model):
     class Meta:
         unique_together = ("farmer", "year", "month")
         ordering = ["-year", "-month"]
+        indexes = [
+            # Statement lists filter cooler + year + month; the unique key
+            # starts at farmer, so it cannot serve this lookup.
+            models.Index(
+                fields=["cooler", "year", "month"], name="stmt_cooler_year_month"
+            ),
+        ]
 
     def __str__(self):
         return f"{self.farmer.member_number} {self.year}-{self.month:02d} KES {self.net_payout_kes}"
@@ -343,6 +360,15 @@ class MpesaTransaction(models.Model):
     raw_callback_payload = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [
+            # Payment history and the "pending payments" counter both scope by
+            # cooler and status.
+            models.Index(
+                fields=["cooler", "status", "created_at"], name="mpesa_cooler_status"
+            ),
+        ]
 
     def __str__(self):
         return f"{self.account_reference} KES {self.amount_kes} [{self.status}]"
