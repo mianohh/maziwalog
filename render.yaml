@@ -35,13 +35,13 @@ services:
       - key: ALLOWED_HOSTS
         value: maziwalog.onrender.com
       - key: FRONTEND_ORIGIN
-        value: https://maziwalog-frontend.onrender.com
+        value: https://maziwalog1.onrender.com
       - key: SITE_ID
         value: "1"
       - key: CORS_ALLOWED_ORIGINS
-        value: https://maziwalog-frontend.onrender.com
+        value: https://maziwalog1.onrender.com
       - key: CSRF_TRUSTED_ORIGINS
-        value: https://maziwalog-frontend.onrender.com,https://maziwalog.onrender.com
+        value: https://maziwalog1.onrender.com,https://maziwalog.onrender.com
       ## Flip to "production" once the Daraja app itself is on go-live.
       - key: DARAJA_ENV
         value: sandbox
@@ -75,7 +75,7 @@ services:
         sync: false
 
   - type: web
-    name: maziwalog-frontend
+    name: maziwalog1
     runtime: static
     rootDir: frontend
     buildCommand: npm ci && npm run build
