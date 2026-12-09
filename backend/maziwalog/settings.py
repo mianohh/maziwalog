@@ -237,12 +237,13 @@ SOCIALACCOUNT_LOGIN_ON_GET = True
 SOCIALACCOUNT_EMAIL_VERIFICATION = "none"
 
 _SPA = FRONTEND_ORIGIN or "http://localhost:5173"
-_SPA_SETUP = f"{_SPA.rstrip('/')}/setup"
-## Google OAuth hands back to the completion route, which forwards anyone who
-## already holds a cooler straight to /app.
-LOGIN_REDIRECT_URL = _SPA_SETUP
+## Google OAuth hands back to the SPA root with a handoff flag: static hosting
+## has no file at /setup, so the browser would 404 there. Landing.jsx reads the
+## flag and finishes the route client-side.
+_SPA_HANDOFF = f"{_SPA.rstrip('/')}/?handoff=google"
+LOGIN_REDIRECT_URL = _SPA_HANDOFF
 ## New signups resolve through this rather than LOGIN_REDIRECT_URL.
-ACCOUNT_SIGNUP_REDIRECT_URL = _SPA_SETUP
+ACCOUNT_SIGNUP_REDIRECT_URL = _SPA_HANDOFF
 LOGOUT_REDIRECT_URL = _SPA
 ACCOUNT_LOGOUT_REDIRECT_URL = _SPA
 

@@ -9,7 +9,7 @@ import {
   Sun,
   Users,
 } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import BrandLockup from "../components/BrandLockup";
 
@@ -87,7 +87,16 @@ const CHECKLIST = [
 ];
 
 export default function Landing() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
+  const [searchParams] = useSearchParams();
+  const handoff = searchParams.get("handoff");
+
+  // ## The OAuth callback lands here because /setup has no static file; the
+  // ## SPA completes the route itself once the session has been exchanged.
+  if (handoff) {
+    if (loading) return null;
+    return <Navigate to={user ? "/setup" : "/login"} replace />;
+  }
 
   return (
     <div className="lp-root">
