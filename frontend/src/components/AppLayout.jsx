@@ -7,6 +7,7 @@ import {
   LogOut,
   Menu,
   Phone,
+  ShieldCheck,
   ShoppingCart,
   Sprout,
   Users,
@@ -15,7 +16,12 @@ import {
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
+import { BACKEND_URL } from "../services/api";
 import BrandLockup from "./BrandLockup";
+
+// Django admin lives on the API origin, not the SPA origin, so it has to be
+// a plain <a> rather than a react-router <Link>.
+const ADMIN_URL = `${BACKEND_URL}/admin/`;
 
 const routeLabels = {
   "/app":             "Dashboard",
@@ -169,6 +175,24 @@ export default function AppLayout() {
                 </nav>
               </>
             )}
+
+            {user.is_staff && (
+              <>
+                <div className="sidebar-label">Administration</div>
+                <nav className="sidebar-nav">
+                  <a
+                    className="sidebar-link"
+                    href={ADMIN_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={close}
+                  >
+                    <ShieldCheck size={15} strokeWidth={1.9} className="nav-icon" />
+                    <span>Django Admin</span>
+                  </a>
+                </nav>
+              </>
+            )}
           </>
         )}
 
@@ -266,9 +290,19 @@ export default function AppLayout() {
                 {workspaces.length
                   ? "Choose an available cooperative from the workspace selector above."
                   : user.is_staff
-                  ? "Create a cooler in Django admin to begin managing cooperative workspaces."
+                  ? "Create a cooler workspace in the Django admin to start managing cooperative work."
                   : "Ask your cooperative manager to add you, or complete your account setup."}
               </p>
+              {!workspaces.length && user.is_staff && (
+                <a
+                  className="button button-primary"
+                  href={ADMIN_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open Django Admin
+                </a>
+              )}
               {!workspaces.length && !user.is_staff && (
                 <Link className="button button-primary" to="/setup">
                   Complete account setup
