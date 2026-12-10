@@ -128,41 +128,36 @@ TEMPLATES = [
 WSGI_APPLICATION = "maziwalog.wsgi.application"
 
 
-## TiDB Cloud (MySQL-compatible) via TIDB_* env vars; DB_ENGINE=sqlite falls
-## back to the local db.sqlite3.
-if os.getenv("DB_ENGINE", "tidb") == "sqlite":
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / "db.sqlite3",
-        }
-    }
-else:
-    _tidb_host = os.getenv("TIDB_HOST", "").strip()
-    if not _tidb_host:
-        raise ImproperlyConfigured(
-            "TIDB_HOST is not set. Configure the TiDB connection in the "
-            "environment, or set DB_ENGINE=sqlite for local development."
-        )
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.mysql",
-            "NAME": os.getenv("TIDB_NAME", os.getenv("TIDB_DB", "")),
-            "USER": os.getenv("TIDB_USER", ""),
-            "PASSWORD": os.getenv("TIDB_PASSWORD", ""),
-            "HOST": _tidb_host,
-            "PORT": os.getenv("TIDB_PORT", "4000"),
-            "CONN_MAX_AGE": 60,
-            ## Discards connections a restarted cluster has already dropped.
-            "CONN_HEALTH_CHECKS": True,
-            "OPTIONS": {
-                "ssl": {
-                    "ca": os.getenv("TIDB_SSL_CA_CERT", "/etc/ssl/certs/ca-certificates.crt"),
-                },
-                "charset": "utf8mb4",
+## MySQL only. The ORM runs against TiDB Cloud (MySQL-compatible) over the
+## TIDB_* connection string — there is no SQLite fallback, so a missing or
+## misconfigured connection fails fast at boot instead of quietly writing to
+## a throwaway local file.
+_tidb_host = os.getenv("TIDB_HOST", "").strip()
+if not _tidb_host:
+    raise ImproperlyConfigured(
+        "TIDB_HOST is not set. MaziwaLog is MySQL-only: configure the TiDB "
+        "connection (TIDB_HOST / TIDB_PORT / TIDB_NAME / TIDB_USER / "
+        "TIDB_PASSWORD) in the environment."
+    )
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.mysql",
+        "NAME": os.getenv("TIDB_NAME", os.getenv("TIDB_DB", "")),
+        "USER": os.getenv("TIDB_USER", ""),
+        "PASSWORD": os.getenv("TIDB_PASSWORD", ""),
+        "HOST": _tidb_host,
+        "PORT": os.getenv("TIDB_PORT", "4000"),
+        "CONN_MAX_AGE": 60,
+        ## Discards connections a restarted cluster has already dropped.
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "ssl": {
+                "ca": os.getenv("TIDB_SSL_CA_CERT", "/etc/ssl/certs/ca-certificates.crt"),
             },
-        }
+            "charset": "utf8mb4",
+        },
     }
+}
 
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -335,15 +330,17 @@ LOGGING = {
 
 
 ## Safaricom Daraja 2.0
-
-DARAJA_ENV = os.getenv("DARAJA_ENV", "sandbox")
+##
+## "production" is the go-live gateway (api.safaricom.co.ke); "sandbox" is the
+## test gateway. DarajaClient refuses to run production against Safaricom's
+## test shortcode, so a half-configured deployment fails loudly instead of
+## silently dropping every payment.
+DARAJA_ENV = os.getenv("DARAJA_ENV", "production").strip().lower()
 DARAJA_CONSUMER_KEY = os.getenv("DARAJA_CONSUMER_KEY", "")
 DARAJA_CONSUMER_SECRET = os.getenv("DARAJA_CONSUMER_SECRET", "")
-DARAJA_SHORTCODE = os.getenv("DARAJA_SHORTCODE", "174379")
-DARAJA_PASSKEY = os.getenv(
-    "DARAJA_PASSKEY",
-    "bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919",
-)
+DARAJA_SHORTCODE = os.getenv("DARAJA_SHORTCODE", "")
+DARAJA_PASSKEY = os.getenv("DARAJA_PASSKEY", "")
+## Callback the *backend* receives, not the SPA: Daraja POSTs here directly.
 DARAJA_CALLBACK_URL = os.getenv(
     "DARAJA_CALLBACK_URL",
     "http://127.0.0.1:8000/payments/daraja/callback/",

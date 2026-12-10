@@ -7,6 +7,7 @@ import {
   LogOut,
   Menu,
   Phone,
+  ShieldCheck,
   ShoppingCart,
   Sprout,
   Users,
@@ -25,6 +26,7 @@ const routeLabels = {
   "/app/payments":    "M-Pesa",
   "/app/statements":  "Statements",
   "/app/settings":    "Settings",
+  "/app/admin":       "Cooler Admins",
   "/app/farmer":      "My Milk",
 };
 
@@ -57,6 +59,7 @@ export default function AppLayout() {
   const isFarmer = user.role === "FARMER";
   const isClerk  = user.role === "CLERK";
   const canManage = !isFarmer && !isClerk;
+  const isSuperUser = Boolean(user.is_superuser);
 
   const opsItems = [
     ...(canManage  ? [{ to: "/app",          label: "Dashboard",   Icon: LayoutGrid,     end: true }] : []),
@@ -75,6 +78,9 @@ export default function AppLayout() {
   ] : [];
   const farmerItems = isFarmer ? [
     { to: "/app/farmer", label: "My Milk", Icon: Sprout },
+  ] : [];
+  const adminItems = isSuperUser ? [
+    { to: "/app/admin", label: "Cooler admins", Icon: ShieldCheck },
   ] : [];
 
   const close = () => setMobileOpen(false);
@@ -169,6 +175,17 @@ export default function AppLayout() {
                 </nav>
               </>
             )}
+
+            {adminItems.length > 0 && (
+              <>
+                <div className="sidebar-label">Administration</div>
+                <nav className="sidebar-nav">
+                  {adminItems.map((item) => (
+                    <SideNavItem key={item.to} {...item} onClick={close} />
+                  ))}
+                </nav>
+              </>
+            )}
           </>
         )}
 
@@ -238,7 +255,7 @@ export default function AppLayout() {
             {!canSwitchWorkspace && workspaces.length === 1 && (
               <div className="workspace-chip">
                 <span className="workspace-dot" />
-                {workspaces[0].name}
+                <span className="workspace-chip-name">{workspaces[0].name}</span>
               </div>
             )}
           </div>

@@ -21,6 +21,17 @@ urlpatterns = [
         name="api_workspace_setup",
     ),
     path("auth/approve-clerk/", views.ApproveClerk.as_view(), name="api_approve_clerk"),
+    ## Superuser administration
+    path(
+        "admin/cooler-admins/",
+        views.CoolerAdminList.as_view(),
+        name="api_cooler_admins",
+    ),
+    path(
+        "admin/cooler-admins/<int:pk>/",
+        views.CoolerAdminDetail.as_view(),
+        name="api_cooler_admin_detail",
+    ),
     path("auth/password-reset/", views.PasswordReset.as_view(), name="api_password_reset"),
     path(
         "auth/password-reset/confirm/<str:uid>/<str:token>/",

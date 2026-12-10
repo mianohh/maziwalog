@@ -4,8 +4,25 @@ from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from ..models import Membership
 
-MANAGER_CLERK = (Membership.Role.MANAGER, Membership.Role.CLERK)
+MANAGER_CLERK = (
+    Membership.Role.MANAGER,
+    Membership.Role.CLERK,
+    ## A cooler super admin manages one cooler with manager-level powers;
+    ## IsCoolerMember still pins every request to that cooler.
+    Membership.Role.COOLER_ADMIN,
+)
 FARMER_CLERK = (Membership.Role.FARMER, Membership.Role.CLERK)
+
+## Roles a visitor may claim for themselves at signup. Manager and cooler
+## super admin are granted by staff / a superuser only.
+SELF_SERVE_ROLES = (Membership.Role.FARMER, Membership.Role.CLERK)
+
+MEMBER_ROLES = {
+    Membership.Role.MANAGER,
+    Membership.Role.CLERK,
+    Membership.Role.FARMER,
+    Membership.Role.COOLER_ADMIN,
+}
 
 
 class IsCoolerMember(BasePermission):
@@ -17,11 +34,9 @@ class IsCoolerMember(BasePermission):
             return False
         if user.is_superuser or user.is_staff:
             return True
-        return getattr(request, "role", None) in {
-            Membership.Role.MANAGER,
-            Membership.Role.CLERK,
-            Membership.Role.FARMER,
-        } and getattr(request, "cooler", None) is not None
+        return getattr(request, "role", None) in MEMBER_ROLES and getattr(
+            request, "cooler", None
+        ) is not None
 
 
 class HasRole(IsCoolerMember):
@@ -45,3 +60,16 @@ class IsWriteRole(HasRole):
         if request.method in SAFE_METHODS:
             return IsCoolerMember.has_permission(self, request, view)
         return super().has_permission(request, view)
+
+
+class IsSuperUser(BasePermission):
+    """
+    Only a genuine Django superuser.
+
+    ``is_staff`` deliberately does not pass: staff can operate the cooler
+    workspaces, but only a real superuser may mint a cooler super admin.
+    """
+
+    def has_permission(self, request, view):
+        user = request.user
+        return bool(user and user.is_authenticated and user.is_superuser)

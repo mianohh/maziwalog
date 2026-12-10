@@ -33,20 +33,21 @@ services:
       - key: TIDB_SSL_CA_CERT
         sync: false
       - key: ALLOWED_HOSTS
-        value: maziwalog.onrender.com
+        value: maziwalog.tech,www.maziwalog.tech,maziwalog.onrender.com
       - key: FRONTEND_ORIGIN
-        value: https://maziwalog1.onrender.com
+        value: https://maziwalog.tech
       - key: SITE_ID
         value: "1"
       - key: CORS_ALLOWED_ORIGINS
-        value: https://maziwalog1.onrender.com
+        value: https://maziwalog.tech,https://www.maziwalog.tech
       - key: CSRF_TRUSTED_ORIGINS
-        value: https://maziwalog1.onrender.com,https://maziwalog.onrender.com
-      ## Flip to "production" once the Daraja app itself is on go-live.
+        value: https://maziwalog.tech,https://www.maziwalog.tech,https://maziwalog.onrender.com
+      ## Go-live gateway. DarajaClient refuses a production run against the
+      ## sandbox shortcode, so these must be the live values.
       - key: DARAJA_ENV
-        value: sandbox
+        value: production
       - key: DARAJA_CALLBACK_URL
-        value: https://maziwalog.onrender.com/payments/daraja/callback/
+        value: https://maziwalog.tech/payments/daraja/callback/
       ## Append ?secret=<value> to DARAJA_CALLBACK_URL to reject unsigned posts.
       - key: DARAJA_CALLBACK_SECRET
         sync: false
@@ -86,8 +87,8 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_BASE_URL
-        value: https://maziwalog.onrender.com/api/v1
+        value: https://maziwalog.tech/api/v1
       - key: VITE_BACKEND_URL
-        value: https://maziwalog.onrender.com
+        value: https://maziwalog.tech
       - key: VITE_GOOGLE_AUTH_ENABLED
         value: "true"

@@ -14,6 +14,11 @@ REQUEST_ATTEMPTS = 3
 REQUEST_BACKOFF_SECONDS = 1.5
 REQUEST_TIMEOUT = (5, 15)  ## (connect, read); never outlive a gunicorn worker.
 
+## Safaricom's public test shortcode. Fine in sandbox; in production it means
+## the go-live credentials never made it into the environment.
+TEST_SHORTCODES = {"174379"}
+DARAJA_ENVS = {"sandbox", "production"}
+
 
 class DarajaError(RuntimeError):
     """Raised when the Daraja gateway rejects a request."""
@@ -22,7 +27,11 @@ class DarajaError(RuntimeError):
 class DarajaClient:
     def __init__(self, env=None, consumer_key=None, consumer_secret=None,
                  shortcode=None, passkey=None, callback_url=None):
-        self.env = env or getattr(settings, "DARAJA_ENV", "sandbox")
+        self.env = (env or getattr(settings, "DARAJA_ENV", "production")).strip().lower()
+        if self.env not in DARAJA_ENVS:
+            raise DarajaError(
+                f"DARAJA_ENV={self.env!r} is not recognised; use 'sandbox' or 'production'."
+            )
         self.base_url = (
             "https://sandbox.safaricom.co.ke"
             if self.env == "sandbox"
@@ -33,6 +42,28 @@ class DarajaClient:
         self.shortcode = shortcode or getattr(settings, "DARAJA_SHORTCODE", "")
         self.passkey = passkey or getattr(settings, "DARAJA_PASSKEY", "")
         self.callback_url = callback_url or getattr(settings, "DARAJA_CALLBACK_URL", "")
+
+        missing = [
+            name
+            for name, value in (
+                ("DARAJA_CONSUMER_KEY", self.consumer_key),
+                ("DARAJA_CONSUMER_SECRET", self.consumer_secret),
+                ("DARAJA_SHORTCODE", self.shortcode),
+                ("DARAJA_PASSKEY", self.passkey),
+                ("DARAJA_CALLBACK_URL", self.callback_url),
+            )
+            if not value
+        ]
+        if missing:
+            raise DarajaError(
+                "Daraja is not configured: set " + ", ".join(missing) + " in the environment."
+            )
+        if self.env == "production" and self.shortcode in TEST_SHORTCODES:
+            raise DarajaError(
+                "DARAJA_ENV=production but DARAJA_SHORTCODE is Safaricom's sandbox test "
+                "shortcode (174379). Replace DARAJA_SHORTCODE and DARAJA_PASSKEY with your "
+                "go-live values, or set DARAJA_ENV=sandbox to keep testing."
+            )
 
     @staticmethod
     def _request(method: str, url: str, *, attempts: int = REQUEST_ATTEMPTS, **kwargs) -> requests.Response:

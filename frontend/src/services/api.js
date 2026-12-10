@@ -120,6 +120,24 @@ export function approveClerkAccess(email) {
   });
 }
 
+/**
+ * Superuser administration of cooler super admins.
+ *
+ * ## The backend gates every one of these on ``is_superuser`` — a staff
+ * account without it gets a 403 regardless of what the SPA renders.
+ */
+export function getCoolerAdmins() {
+  return apiRequest("/admin/cooler-admins/");
+}
+
+export function createCoolerAdmin(data) {
+  return apiRequest("/admin/cooler-admins/", { method: "POST", body: data });
+}
+
+export function revokeCoolerAdmin(id) {
+  return apiRequest(`/admin/cooler-admins/${id}/`, { method: "DELETE" });
+}
+
 export function requestPasswordReset(email) {
   return apiRequest("/auth/password-reset/", {
     method: "POST",

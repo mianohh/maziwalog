@@ -14,6 +14,7 @@ const Intake = lazy(() => import("./pages/Intake"));
 const Credits = lazy(() => import("./pages/Credits"));
 const Statements = lazy(() => import("./pages/Statements"));
 const Settings = lazy(() => import("./pages/Settings"));
+const CoolerAdmins = lazy(() => import("./pages/CoolerAdmins"));
 const FarmerPortal = lazy(() => import("./pages/FarmerPortal"));
 const Payments = lazy(() => import("./pages/Payments"));
 const WorkspaceSetup = lazy(() => import("./pages/WorkspaceSetup"));
@@ -35,10 +36,24 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
+// ## A cooler super admin carries manager-level powers inside its own cooler,
+// ## so every manager route accepts it alongside the manager role.
+const MANAGER_ROLES = ["MANAGER", "COOLER_ADMIN"];
+const STAFF_ROLES = ["MANAGER", "CLERK", "COOLER_ADMIN"];
+
 function RoleRoute({ children, allowedRoles }) {
   const { user } = useAuth();
   if (user.is_staff || allowedRoles.includes(user.role)) return children;
   return <Navigate to={user.role === "FARMER" ? "/app/farmer" : "/app"} replace />;
+}
+
+// ## Cooler-admin grants are minted by a real superuser only. The API
+// ## enforces the same rule; this just keeps the screen out of everyone else's
+// ## way.
+function SuperuserRoute({ children }) {
+  const { user } = useAuth();
+  if (user.is_superuser) return children;
+  return <Navigate to="/app" replace />;
 }
 
 function DashboardHome() {
@@ -74,12 +89,16 @@ export default function App() {
           }
         >
           <Route index element={<DashboardHome />} />
-          <Route path="intake" element={<RoleRoute allowedRoles={["MANAGER", "CLERK"]}><Intake /></RoleRoute>} />
-          <Route path="farmers" element={<RoleRoute allowedRoles={["MANAGER", "CLERK"]}><Farmers /></RoleRoute>} />
-          <Route path="credits" element={<RoleRoute allowedRoles={["MANAGER", "CLERK"]}><Credits /></RoleRoute>} />
-          <Route path="payments" element={<RoleRoute allowedRoles={["MANAGER", "CLERK"]}><Payments /></RoleRoute>} />
-          <Route path="statements" element={<RoleRoute allowedRoles={["MANAGER"]}><Statements /></RoleRoute>} />
-          <Route path="settings" element={<RoleRoute allowedRoles={["MANAGER"]}><Settings /></RoleRoute>} />
+          <Route path="intake" element={<RoleRoute allowedRoles={STAFF_ROLES}><Intake /></RoleRoute>} />
+          <Route path="farmers" element={<RoleRoute allowedRoles={STAFF_ROLES}><Farmers /></RoleRoute>} />
+          <Route path="credits" element={<RoleRoute allowedRoles={STAFF_ROLES}><Credits /></RoleRoute>} />
+          <Route path="payments" element={<RoleRoute allowedRoles={STAFF_ROLES}><Payments /></RoleRoute>} />
+          <Route path="statements" element={<RoleRoute allowedRoles={MANAGER_ROLES}><Statements /></RoleRoute>} />
+          <Route path="settings" element={<RoleRoute allowedRoles={MANAGER_ROLES}><Settings /></RoleRoute>} />
+          <Route
+            path="admin"
+            element={<SuperuserRoute><CoolerAdmins /></SuperuserRoute>}
+          />
           <Route path="farmer" element={<RoleRoute allowedRoles={["FARMER"]}><FarmerPortal /></RoleRoute>} />
         </Route>
         <Route path="/dashboard" element={<Navigate to="/app" replace />} />

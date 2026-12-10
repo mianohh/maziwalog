@@ -16,6 +16,7 @@ from ..models import (
     User,
     normalize_msisdn,
 )
+from .permissions import SELF_SERVE_ROLES
 
 
 ## Identity (login / me / session-token / register / workspace-setup)
@@ -62,6 +63,7 @@ def identity_payload(user: User, token_key: str | None = None, request=None) -> 
         "full_name": user.full_name or "",
         "phone_number": user.phone_number or "",
         "is_staff": is_staff,
+        "is_superuser": bool(user.is_superuser),
         "role": role,
         "active_cooler_id": active_cooler_id,
         "memberships": [
@@ -349,7 +351,9 @@ class PaymentStatusSerializer(serializers.ModelSerializer):
 class RegisterSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=150)
     email = serializers.EmailField()
-    account_type = serializers.ChoiceField(choices=Membership.Role.choices)
+    ## Self-service signup may only claim a farmer or clerk role. Managers and
+    ## cooler super admins are granted by staff through the API below.
+    account_type = serializers.ChoiceField(choices=SELF_SERVE_ROLES)
     cooler_id = serializers.IntegerField()
     phone_number = serializers.CharField(max_length=15, required=False, allow_blank=True)
     password = serializers.CharField(write_only=True, min_length=8)
@@ -383,12 +387,36 @@ class WorkspaceSetupSerializer(serializers.Serializer):
     cooler_id = serializers.IntegerField()
     phone_number = serializers.CharField(max_length=15, required=False, allow_blank=True)
     account_type = serializers.ChoiceField(
-        choices=Membership.Role.choices, required=False, default=Membership.Role.FARMER
+        choices=SELF_SERVE_ROLES, required=False, default=Membership.Role.FARMER
     )
 
 
 class PasswordResetSerializer(serializers.Serializer):
     email = serializers.EmailField()
+
+
+class CoolerAdminCreateSerializer(serializers.Serializer):
+    """Body for the superuser-only cooler super admin endpoint."""
+
+    email = serializers.EmailField()
+    cooler_id = serializers.IntegerField()
+    full_name = serializers.CharField(
+        max_length=150, required=False, allow_blank=True, default=""
+    )
+    phone_number = serializers.CharField(
+        max_length=15, required=False, allow_blank=True, default=""
+    )
+    password = serializers.CharField(
+        write_only=True, min_length=8, required=False, allow_blank=True
+    )
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+    def validate_cooler_id(self, value):
+        if not Cooler.objects.filter(pk=value).exists():
+            raise serializers.ValidationError("No cooler uses that id.")
+        return value
 
 
 class PasswordResetConfirmSerializer(serializers.Serializer):

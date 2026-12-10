@@ -67,6 +67,9 @@ class Membership(models.Model):
         MANAGER = "MANAGER", "Cooler Manager"
         CLERK = "CLERK", "Intake Clerk"
         FARMER = "FARMER", "Dairy Farmer"
+        ## Scoped to exactly one cooler and creatable only by a genuine
+        ## Django superuser (see api.views.CoolerAdminList).
+        COOLER_ADMIN = "COOLER_ADMIN", "Cooler Super Admin"
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="memberships")
     cooler = models.ForeignKey("Cooler", on_delete=models.CASCADE, related_name="memberships")

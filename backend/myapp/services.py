@@ -1,4 +1,5 @@
 import re
+import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -291,34 +292,79 @@ def cooler_dashboard_stats(cooler) -> dict:
 ## M-Pesa (Daraja) initiation
 
 
+def account_reference_for(cooler) -> str:
+    """
+    What the farmer sees on the M-Pesa statement line.
+
+    The cooler's own till/paybill beats the generic brand string: a payer can
+    then reconcile the debit against the co-op without opening the app.
+    """
+    return (cooler.till_or_paybill or cooler.slug or MPESA_ACCOUNT_REFERENCE)[:30]
+
+
 def initiate_stk_push(*, cooler, farmer, phone, amount, purpose, user=None):
     """
-    Call Daraja, then persist the transaction keyed on the unique
-    ``CheckoutRequestID``. The webhook and the status poller both reconcile
-    against this row, so it must exist before either can find it.
+    Persist the transaction first, then call Daraja.
+
+    The webhook and the status poller both reconcile against the unique
+    ``CheckoutRequestID``. When the row was written *after* the push, a fast
+    callback found nothing and was ACKed into the void — the payment then
+    stayed PENDING forever. The row now exists before the push leaves, with a
+    placeholder id that is swapped for Daraja's real one on success.
     """
-    account_ref = MPESA_ACCOUNT_REFERENCE
-    response = DarajaClient().initiate_stk_push(
-        phone=phone,
-        amount=int(amount),
-        account_ref=account_ref,
-        desc="Store debt" if purpose == MpesaTransaction.Purpose.STORE_DEBT else "Subscription",
+    account_ref = account_reference_for(cooler)
+    desc = (
+        "Store debt"
+        if purpose == MpesaTransaction.Purpose.STORE_DEBT
+        else "Subscription"
     )
+
+    txn = MpesaTransaction.objects.create(
+        cooler=cooler,
+        farmer=farmer,
+        purpose=purpose,
+        amount_kes=amount,
+        phone_number=phone,
+        account_reference=account_ref,
+        ## Unique + NOT NULL, so it cannot be blank while Daraja is thinking.
+        checkout_request_id=f"initiating-{uuid.uuid4().hex}",
+        status=MpesaTransaction.Status.PENDING,
+        result_desc="Initiating STK push…",
+    )
+
+    def _fail(message: str) -> None:
+        MpesaTransaction.objects.filter(pk=txn.pk).update(
+            status=MpesaTransaction.Status.FAILED,
+            result_desc=message[:255],
+        )
+        txn.refresh_from_db()
+
+    try:
+        response = DarajaClient().initiate_stk_push(
+            phone=phone,
+            amount=int(amount),
+            account_ref=account_ref,
+            desc=desc,
+        )
+    except DarajaError as exc:
+        _fail(str(exc))
+        raise
+
     checkout_id = response.get("CheckoutRequestID")
-    merchant_id = response.get("MerchantRequestID")
     if not checkout_id:
-        raise DarajaError(f"Unexpected Daraja response: {response}")
-    txn, _ = MpesaTransaction.objects.update_or_create(
-        checkout_request_id=checkout_id,
-        defaults={
-            "cooler": cooler,
-            "farmer": farmer,
-            "purpose": purpose,
-            "amount_kes": amount,
-            "phone_number": phone,
-            "account_reference": account_ref,
-            "merchant_request_id": merchant_id or "",
-            "status": MpesaTransaction.Status.PENDING,
-        },
+        message = f"Unexpected Daraja response: {response}"
+        _fail(message)
+        raise DarajaError(message)
+
+    txn.checkout_request_id = checkout_id
+    txn.merchant_request_id = response.get("MerchantRequestID") or ""
+    txn.result_desc = ""
+    txn.save(
+        update_fields=[
+            "checkout_request_id",
+            "merchant_request_id",
+            "result_desc",
+            "updated_at",
+        ]
     )
     return txn

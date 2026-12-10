@@ -5,6 +5,8 @@ The product UI is the React SPA. This Django app exposes the REST API
 """
 
 import json
+import logging
+import time
 
 from django.conf import settings
 from django.db import transaction
@@ -14,6 +16,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .models import MpesaTransaction
+
+logger = logging.getLogger(__name__)
+
+## A callback can beat our own UPDATE of the CheckoutRequestID by a few
+## hundred milliseconds; re-read briefly rather than ACKing a payment we
+## never recorded.
+CALLBACK_LOOKUP_ATTEMPTS = 3
+CALLBACK_LOOKUP_DELAY_SECONDS = 0.5
 
 
 @require_http_methods(["GET", "HEAD"])
@@ -48,12 +58,22 @@ def daraja_callback(request):
         return JsonResponse({"ResultCode": 1, "ResultDesc": "Invalid payload"}, status=400)
 
     with transaction.atomic():
-        txn = (
-            MpesaTransaction.objects.select_for_update()
-            .filter(checkout_request_id=checkout_id)
-            .first()
-        )
-        if not txn:
+        txn = None
+        for attempt in range(CALLBACK_LOOKUP_ATTEMPTS):
+            txn = (
+                MpesaTransaction.objects.select_for_update()
+                .filter(checkout_request_id=checkout_id)
+                .first()
+            )
+            if txn is not None:
+                break
+            if attempt < CALLBACK_LOOKUP_ATTEMPTS - 1:
+                time.sleep(CALLBACK_LOOKUP_DELAY_SECONDS)
+
+        if txn is None:
+            logger.warning(
+                "Daraja callback for unknown CheckoutRequestID %s", checkout_id
+            )
             return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
 
         if txn.status == MpesaTransaction.Status.SUCCESS:
@@ -69,7 +89,18 @@ def daraja_callback(request):
             receipt = meta.get("MpesaReceiptNumber")
             if receipt and MpesaTransaction.objects.filter(
                 mpesa_receipt_number=receipt
-            ).exists():
+            ).exclude(pk=txn.pk).exists():
+                ## Another row already owns this receipt. Record the conflict
+                ## and fail this row: returning early here used to leave the
+                ## transaction PENDING forever.
+                logger.warning(
+                    "Duplicate M-Pesa receipt %s reported for %s", receipt, checkout_id
+                )
+                txn.status = MpesaTransaction.Status.FAILED
+                txn.result_desc = (
+                    f"Receipt {receipt} was already recorded on another transaction"
+                )
+                txn.save()
                 return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
             txn.mpesa_receipt_number = receipt
             txn.status = MpesaTransaction.Status.SUCCESS
