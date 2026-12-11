@@ -71,6 +71,7 @@ from .permissions import (
 )
 from .serializers import (
     CoolerAdminCreateSerializer,
+    CoolerSerializer,
     DailyMilkRateSerializer,
     FarmerCreateSerializer,
     FarmerSerializer,
