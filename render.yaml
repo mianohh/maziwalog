@@ -1,6 +1,8 @@
-## Render blueprint: the Django API and the static SPA.
-## Every CORS/CSRF/ALLOWED_HOSTS entry below is derived from the two origins,
-## so renaming a service means updating them together.
+## Render blueprint: one web service serves everything on maziwalog.tech —
+## the Django API, the M-Pesa callback, admin, OAuth, and the built React SPA
+## (frontend/dist, built by buildCommand and served by myapp.views.spa).
+## Every CORS/CSRF/ALLOWED_HOSTS entry below is derived from that origin,
+## so renaming the domain means updating them together.
 
 services:
   - type: web
@@ -9,7 +11,8 @@ services:
     rootDir: backend
     region: singapore
     plan: starter
-    buildCommand: pip install -r requirements.txt && python manage.py check --deploy && python manage.py collectstatic --no-input
+    ## The SPA is built first so myapp.views.spa can serve frontend/dist.
+    buildCommand: npm --prefix ../frontend ci && npm --prefix ../frontend run build && pip install -r requirements.txt && python manage.py check --deploy && python manage.py collectstatic --no-input
     preDeployCommand: python manage.py migrate --noinput
     startCommand: gunicorn maziwalog.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60 --access-logfile - --error-logfile -
     healthCheckPath: /health/
@@ -42,6 +45,14 @@ services:
         value: https://maziwalog.tech,https://www.maziwalog.tech
       - key: CSRF_TRUSTED_ORIGINS
         value: https://maziwalog.tech,https://www.maziwalog.tech,https://maziwalog.onrender.com
+      ## Baked into the SPA at build time (Vite reads these during `npm run
+      ## build`), so they live on this service now that it builds the frontend.
+      - key: VITE_API_BASE_URL
+        value: https://maziwalog.tech/api/v1
+      - key: VITE_BACKEND_URL
+        value: https://maziwalog.tech
+      - key: VITE_GOOGLE_AUTH_ENABLED
+        value: "true"
       ## Go-live gateway. DarajaClient refuses a production run against the
       ## sandbox shortcode, so these must be the live values.
       - key: DARAJA_ENV
@@ -74,21 +85,3 @@ services:
         sync: false
       - key: DEFAULT_FROM_EMAIL
         sync: false
-
-  - type: web
-    name: maziwalog1
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-      - key: VITE_API_BASE_URL
-        value: https://maziwalog.tech/api/v1
-      - key: VITE_BACKEND_URL
-        value: https://maziwalog.tech
-      - key: VITE_GOOGLE_AUTH_ENABLED
-        value: "true"

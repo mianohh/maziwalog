@@ -1,16 +1,20 @@
-"""Service views: health, SPA redirect, and M-Pesa webhook.
+"""Service views: health, the built SPA, and the M-Pesa webhook.
 
-The product UI is the React SPA. This Django app exposes the REST API
-(`/api/v1/`), admin, Google OAuth (allauth), and operational endpoints only.
+One origin serves everything in production: the React build (``frontend/dist``),
+the REST API (``/api/v1/``), Django admin, Google OAuth (allauth), and the
+Daraja callback. See ``spa`` below and the catch-all in ``maziwalog/urls.py``.
 """
 
 import json
 import logging
+import mimetypes
 import time
+from pathlib import Path
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import redirect
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
@@ -18,6 +22,9 @@ from django.views.decorators.http import require_http_methods, require_POST
 from .models import MpesaTransaction
 
 logger = logging.getLogger(__name__)
+
+## The Vite build served by this service (render.yaml builds it into place).
+SPA_DIST = Path(settings.BASE_DIR).parent / "frontend" / "dist"
 
 ## A callback can beat our own UPDATE of the CheckoutRequestID by a few
 ## hundred milliseconds; re-read briefly rather than ACKing a payment we
@@ -32,11 +39,63 @@ def health(request):
     return JsonResponse({"status": "ok"})
 
 
+def _serve_file(path: Path, *, immutable: bool = False) -> FileResponse:
+    response = FileResponse(
+        path.open("rb"),
+        content_type=mimetypes.guess_type(str(path))[0] or "application/octet-stream",
+    )
+    ## Vite fingerprints everything under /assets/, so those may be cached
+    ## forever; index.html must always revalidate or a deploy never shows.
+    response["Cache-Control"] = (
+        "public, max-age=31536000, immutable" if immutable else "no-cache"
+    )
+    return response
+
+
+@require_http_methods(["GET", "HEAD"])
+def spa(request, path: str = ""):
+    """
+    Serve the built React SPA.
+
+    Real files (``/assets/*.js``, ``/logo-mark.png``, …) are served from disk;
+    every other extension-less route falls through to ``index.html`` so a
+    browser refresh on ``/app/…`` never 404s. A *missing* file with an
+    extension 404s instead of returning HTML.
+    """
+    dist = SPA_DIST
+    index = dist / "index.html"
+    if not index.is_file():
+        return JsonResponse(
+            {"detail": "Frontend build missing: run `npm --prefix frontend run build`."},
+            status=503,
+        )
+
+    if path:
+        candidate = (dist / path).resolve()
+        ## ``resolve()`` neutralises ``..``; stay inside the build dir.
+        if candidate.is_relative_to(dist.resolve()) and candidate.is_file():
+            return _serve_file(candidate, immutable="/assets/" in f"/{path}")
+        if Path(path).suffix:
+            raise Http404
+
+    return _serve_file(index)
+
+
 @require_http_methods(["GET", "HEAD"])
 def home(request):
-    """Point browsers at the React SPA."""
-    frontend = getattr(settings, "FRONTEND_ORIGIN", "") or "http://localhost:5173"
-    return redirect(frontend)
+    """
+    The site root: same-origin build, or a separate dev server.
+
+    When ``FRONTEND_ORIGIN`` names a *different* host (the local Vite server
+    at localhost:5173), redirect there — that keeps local development on the
+    hot-reloading dev server. On maziwalog.tech the host matches, so the
+    request falls through to the built SPA instead of looping a redirect.
+    """
+    frontend = (settings.FRONTEND_ORIGIN or "").rstrip("/")
+    frontend_host = urlparse(frontend).netloc.lower() if frontend else ""
+    if frontend_host and frontend_host != request.get_host().lower():
+        return redirect(frontend)
+    return spa(request)
 
 
 @csrf_exempt
