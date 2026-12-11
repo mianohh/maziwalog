@@ -17,18 +17,44 @@ function printTimestamp() {
 function printDocument(name) {
   const previousTitle = document.title;
   document.title = `${filenamePart(name)}_${printTimestamp()}`;
-  const restoreTitle = () => {
-    document.title = previousTitle;
-    window.removeEventListener("afterprint", restoreTitle);
-  };
-  window.addEventListener("afterprint", restoreTitle, { once: true });
 
-  try {
-    window.print();
-  } catch (error) {
-    restoreTitle();
-    throw error;
-  }
+  // ## The preview is a dark fixed overlay: printing the page as-is drags the
+  // ## backdrop and every app surface onto the paper. Clone ONLY the paper
+  // ## sheet into a print-only root and hide the app while the dialog is up.
+  // ## Two frames let React flush state (e.g. the REPRINT badge) first.
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const source = document.querySelector(
+        ".print-preview-wrap, .statement-preview-wrap",
+      );
+      // ## Replace any clone a previous print may have left behind.
+      document.getElementById("print-root")?.remove();
+      const root = document.createElement("div");
+      root.id = "print-root";
+      if (source) {
+        const clone = source.cloneNode(true);
+        clone
+          .querySelectorAll(".print-preview-actions")
+          .forEach((node) => node.remove());
+        root.appendChild(clone);
+      }
+      document.body.appendChild(root);
+
+      const cleanup = () => {
+        root.remove();
+        document.title = previousTitle;
+        window.removeEventListener("afterprint", cleanup);
+      };
+      window.addEventListener("afterprint", cleanup, { once: true });
+
+      try {
+        window.print();
+      } catch (error) {
+        cleanup();
+        throw error;
+      }
+    });
+  });
 }
 
 function documentDate(value) {

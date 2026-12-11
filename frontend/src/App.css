@@ -1388,6 +1388,10 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
 }
 .print-preview-actions { display: flex; align-items: center; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; }
 
+/* ## Print-only clone built by PrintDocuments.printDocument(): invisible on
+   screen; @media print below reveals it and hides the rest of the app. */
+#print-root { display: none; }
+
 .paper-document  { background: #fff; color: #111; font-family: var(--mono); box-shadow: 0 10px 40px rgba(0,0,0,.35); }
 .paper-slip      { width: 72mm; min-height: 120mm; padding: 6mm 5mm; font-size: 9pt; line-height: 1.4; }
 .paper-statement { width: 190mm; min-height: 260mm; padding: 14mm 12mm; font-size: 9pt; line-height: 1.4; }
@@ -1615,4 +1619,29 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
   .workspace-content      { padding: 0 !important; max-width: none !important; }
   body                    { background: white !important; color: #111 !important; font-size: 10pt; background-image: none !important; }
   .panel, .stat-card      { border: 1px solid #D4D4D4 !important; box-shadow: none !important; backdrop-filter: none !important; }
+
+  /* ## Receipt/statement printing (PrintDocuments.printDocument clones the paper
+     sheet into #print-root): only that sheet goes on paper — no page chrome,
+     no dark overlay, no body gradient. Plain Ctrl+P without a clone keeps the
+     behaviour above. */
+  html                    { background: white !important; background-image: none !important; }
+  body:has(#print-root) > *:not(#print-root) { display: none !important; }
+  #print-root             { display: block !important; background: white !important; }
+  #print-root .print-preview-wrap,
+  #print-root .statement-preview-wrap {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: none !important;
+    backdrop-filter: none !important;
+    z-index: auto !important;
+  }
+  #print-root .print-preview-actions { display: none !important; }
+  #print-root .paper-document {
+    background: white !important;
+    box-shadow: none !important;
+    margin: 0 auto !important;
+  }
 }

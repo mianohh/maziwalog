@@ -743,6 +743,8 @@ class StatementListCreate(APIView):
         )
         return Response(
             {
+                ## The preview prints this as the statement masthead.
+                "cooler": CoolerSerializer(cooler).data,
                 "totals": {
                     "litres": str(totals["litres"]),
                     "gross": str(totals["gross"]),
