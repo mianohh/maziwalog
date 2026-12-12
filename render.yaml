@@ -66,8 +66,10 @@ services:
         value: "true"
       ## Go-live gateway. DarajaClient refuses a production run against the
       ## sandbox shortcode, so these must be the live values.
+      ## Sandbox until Safaricom Go-Live credentials arrive; flip back to
+      ## production together with DARAJA_SHORTCODE/PASSKEY/CONSUMER_*.
       - key: DARAJA_ENV
-        value: production
+        value: sandbox
       - key: DARAJA_CALLBACK_URL
         value: https://maziwalog.tech/payments/daraja/callback/
       ## Appended automatically to every STK callback URL, and required: the
