@@ -19,8 +19,9 @@ export default function WorkspaceSetup() {
     void Promise.resolve()
       .then(getRegistrationOptions)
       .then((options) => {
-        setCoolers(options?.coolers || []);
-        setCoolerId(String(options[0]?.id || ""));
+        const list = options?.coolers || [];
+        setCoolers(list);
+        setCoolerId(String(list[0]?.id || ""));
       })
       .catch((requestError) => setError(requestError.message))
       .finally(() => setLoadingCoolers(false));

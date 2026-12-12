@@ -91,6 +91,7 @@ export default function CoolerAdmins() {
       {mutationError && (
         <ErrorState
           error={mutationError}
+          actionLabel="Dismiss"
           onRetry={() => {
             createAdmin.reset();
             revokeAdmin.reset();

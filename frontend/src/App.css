@@ -80,18 +80,6 @@
   color: var(--ink-muted);
 }
 
-.button-dark {
-  background: linear-gradient(160deg, #171717 0%, var(--ml-pine) 100%);
-  border-color: var(--ml-pine);
-  color: #fff;
-  box-shadow: 0 2px 8px rgba(0,0,0,.30), var(--inset-line);
-}
-.button-dark:hover:not(:disabled) {
-  background: linear-gradient(160deg, #262626 0%, #171717 100%);
-  box-shadow: 0 6px 18px rgba(0,0,0,.32), var(--inset-line);
-  transform: translateY(-1px);
-}
-
 .lp-btn-light {
   background: rgba(255,255,255,.12);
   border-color: rgba(255,255,255,.45);
@@ -148,12 +136,8 @@
   color: var(--ml-jade);
 }
 
-.text-link       { color: var(--ml-jade); font-weight: 500; transition: color var(--ease); }
-.text-link:hover { color: var(--ml-emerald); }
-
 /* ## BRAND LOCKUP */
 .brand-lockup        { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.brand-can-picture   { display: contents; }
 .brand-can           { width: 32px; height: 32px; border-radius: var(--r-sm); flex-shrink: 0; object-fit: cover; }
 .brand-copy          { display: flex; flex-direction: column; gap: 2px; }
 .brand-wordmark      { font-size: 15px; font-weight: 800; letter-spacing: -0.025em; color: var(--ink); line-height: 1; }
@@ -204,7 +188,6 @@
 .alert-error   { background: var(--ml-err-bg);  border-color: var(--ml-err-bd);  color: var(--ml-err-fg);  }
 .alert-success { background: var(--ml-ok-bg);   border-color: var(--ml-ok-bd);   color: var(--ml-ok-fg);   }
 .alert-warning { background: var(--ml-warn-bg); border-color: var(--ml-warn-bd); color: var(--ml-warn-fg); }
-.alert-info    { background: var(--ml-info-bg); border-color: var(--ml-info-bd); color: var(--ml-info-fg); }
 
 /* ## FORMS */
 .form-stack { display: flex; flex-direction: column; gap: 13px; padding: var(--panel-pad); }
@@ -927,14 +910,6 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
 .sidebar-link.active svg,
 .sidebar-link.active .nav-icon { color: var(--ml-sage); }
 
-.nav-active-mark {
-  position: absolute; right: 0;
-  width: 3px; height: 18px;
-  border-radius: 3px 0 0 3px;
-  background: linear-gradient(to bottom, var(--ml-sage), var(--ml-jade));
-  box-shadow: 0 0 8px rgba(1,65,255,.50);
-}
-
 .sidebar-bottom { margin-top: auto; }
 .sidebar-user {
   display: flex; align-items: center; gap: 9px;
@@ -1100,8 +1075,6 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
 }
 .panel-heading h2 { font-size: var(--t-title-lg); line-height: var(--t-title-lg-lh); font-weight: 700; letter-spacing: -0.012em; color: var(--ink-muted); }
 .panel-heading p  { font-size: 12px; color: var(--ink-subtle); margin-top: 2px; line-height: 1.5; }
-.panel-link       { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--ml-jade); flex-shrink: 0; transition: color var(--ease); }
-.panel-link:hover { color: var(--ml-emerald); }
 .panel > .form-stack { padding: var(--panel-pad); }
 
 .panel-footnote {
@@ -1171,7 +1144,6 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
 .status-pending, .status-debt-carryover { color: var(--ml-warn-fg); border-color: var(--ml-warn-bd); background: var(--ml-warn-bg); }
 .status-paid, .status-success, .status-active { color: var(--ml-ok-fg); border-color: var(--ml-ok-bd); background: var(--ml-ok-bg); }
 .status-failed, .status-inactive { color: var(--ml-err-fg); border-color: var(--ml-err-bd); background: var(--ml-err-bg); }
-.status-info, .status-processing, .status-draft { color: var(--ml-info-fg); border-color: var(--ml-info-bd); background: var(--ml-info-bg); }
 
 /* ## State cards */
 .state-card {
@@ -1234,6 +1206,12 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
 .person-cell             { display: flex; align-items: center; gap: 9px; }
 .split-content           { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.8fr); gap: var(--gutter-lg); align-items: start; }
 .intake-layout           { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.8fr); gap: var(--gutter-lg); align-items: start; }
+/* ## Grid children must be allowed to shrink below their content's
+   min-content: a wide ledger table would otherwise set the track's auto
+   minimum and push the whole page sideways on phones. Tables scroll inside
+   .table-scroll instead (found by the 375px render test). */
+.split-content > *,
+.intake-layout > *       { min-width: 0; }
 .farmer-columns          { display: grid; grid-template-columns: 1.3fr 1fr; gap: var(--gutter-lg); align-items: start; }
 .dashboard-ledger-layout { display: flex; flex-direction: column; gap: 10px; }
 .ledger-column           { display: flex; flex-direction: column; gap: 14px; }
@@ -1412,7 +1390,6 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
 .paper-line-items th     { font-size: 7.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; border-bottom: 1px solid #ccc; }
 .paper-total,
 .paper-balance           { display: flex; justify-content: space-between; font-weight: 700; padding: 2mm 0; border-top: 1px solid #ccc; margin-top: 2mm; }
-.paper-footer            { margin-top: 4mm; font-size: 7.5pt; color: #888; text-align: center; border-top: 1px dashed #ccc; padding-top: 3mm; }
 .paper-sig               { display: flex; justify-content: space-between; margin-top: 8mm; font-size: 8pt; }
 .paper-sig span          { display: flex; flex-direction: column; gap: 6mm; }
 .paper-sig span::after   { content: ""; display: block; width: 48mm; border-bottom: 1px solid #aaa; }
@@ -1463,15 +1440,6 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
 .statement-signatures i  { display: block; width: 44mm; border-bottom: 1px solid #aaa; }
 .statement-signatures small { font-size: 7pt; color: #555; }
 .statement-footer        { margin-top: 4mm; font-size: 7pt; color: #888; border-top: 1px dashed #ccc; padding-top: 2mm; display: flex; justify-content: space-between; gap: 4mm; }
-.print-only { display: none; }
-
-@media print {
-  .print-preview-wrap,
-  .statement-preview-wrap { background: none; padding: 0; }
-  .print-preview-actions  { display: none; }
-  .print-only             { display: block; }
-  body                    { background: white; }
-}
 
 /* ## RESPONSIVE
    1023px — sidebar becomes an off-canvas drawer, content goes full width.
@@ -1611,7 +1579,9 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
   .lp-nav-inner      { padding-left: 16px; padding-right: 16px; }
 }
 
-/* ## PRINT (global) */
+/* ## PRINT — the single print stylesheet.
+   Plain Ctrl+P (no clone): hide the app chrome and flatten the preview
+   overlay so it doesn't drag its dark backdrop onto the page. */
 @media print {
   .sidebar, .topbar, .mobile-menu, .mobile-scrim,
   .page-header-actions    { display: none !important; }
@@ -1619,6 +1589,9 @@ input[type="radio"]               { accent-color: var(--ml-jade); }
   .workspace-content      { padding: 0 !important; max-width: none !important; }
   body                    { background: white !important; color: #111 !important; font-size: 10pt; background-image: none !important; }
   .panel, .stat-card      { border: 1px solid #D4D4D4 !important; box-shadow: none !important; backdrop-filter: none !important; }
+  .print-preview-wrap,
+  .statement-preview-wrap { background: none; padding: 0; }
+  .print-preview-actions  { display: none; }
 
   /* ## Receipt/statement printing (PrintDocuments.printDocument clones the paper
      sheet into #print-root): only that sheet goes on paper — no page chrome,

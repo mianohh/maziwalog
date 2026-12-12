@@ -1,9 +1,10 @@
 import { ArrowDownToLine, ArrowUpRight, CheckCircle2, Clock3, Droplets, Milk, Wallet } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EmptyState, ErrorState, InlineAlert, LoadingState, PageHeader, Panel, StatusPill } from "../components/ui";
-import { createStkPush, getFarmerPortal, getPaymentStatus } from "../services/api";
+import { createStkPush, getFarmerPortal } from "../services/api";
 import { useWorkspaceId } from "../services/queryKeys";
+import { useStkPoll } from "../hooks/useStkPoll";
 import { formatDate, formatKES, formatLitres } from "../services/formatters";
 
 export default function FarmerPortal() {
@@ -29,36 +30,16 @@ export default function FarmerPortal() {
     onError: (requestError) => setPaymentError(requestError.message),
   });
 
-  const checkoutRequestId = payment?.checkout_request_id;
-  useEffect(() => {
-    if (!checkoutRequestId || payment?.status !== "PENDING") return undefined;
-    let active = true;
-    let timer;
-    let attempts = 0;
-
-    async function poll() {
-      try {
-        const status = await getPaymentStatus(checkoutRequestId);
-        if (!active) return;
-        setPayment(status);
-        if (status.status === "SUCCESS") {
-          setNotice("Payment confirmed. Your balance will reflect the repayment.");
-          queryClient.invalidateQueries({ queryKey: ["farmer-portal", workspaceId] });
-        } else if (status.status === "PENDING" && attempts < 45) {
-          attempts += 1;
-          timer = window.setTimeout(poll, 4000);
-        }
-      } catch (requestError) {
-        if (active) setPaymentError(requestError.message);
+  useStkPoll(payment, {
+    onStatus: (status) => {
+      setPayment(status);
+      if (status.status === "SUCCESS") {
+        setNotice("Payment confirmed. Your balance will reflect the repayment.");
+        queryClient.invalidateQueries({ queryKey: ["farmer-portal", workspaceId] });
       }
-    }
-
-    timer = window.setTimeout(poll, 2500);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [checkoutRequestId, payment?.status, queryClient, workspaceId]);
+    },
+    onError: (requestError) => setPaymentError(requestError.message),
+  });
 
   if (portalQuery.isPending) return <LoadingState label="Loading your farmer portal…" />;
   if (portalQuery.error) return <ErrorState error={portalQuery.error.message} onRetry={() => portalQuery.refetch()} />;
@@ -67,6 +48,11 @@ export default function FarmerPortal() {
   if (!data) return null;
 
   const summary = data.summary;
+  // ## The inputs show the account defaults until the member edits them;
+  // ## resolve them at submit time so an untouched field can never post
+  // ## null (or the string "null") to the STK push.
+  const defaultPhone = data.farmer.phone_number;
+  const defaultAmount = String(Math.floor(Number(summary.unpaid_credit_kes) || 0));
 
   return (
     <div className="page-stack">
@@ -88,11 +74,11 @@ export default function FarmerPortal() {
         </div>
         <div className="page-stack">
           <Panel title="Pay store credit" description="Request a secure M-Pesa prompt to repay your cooperative balance.">
-            <form className="form-stack" onSubmit={(event) => { event.preventDefault(); setPaymentError(""); setNotice(""); startPayment.mutate({ phone, amount: String(amount) }); }}>
-              <label className="field-label" htmlFor="phone">M-Pesa number</label><input id="phone" type="tel" inputMode="tel"               value={phone ?? data.farmer.phone_number} onChange={(event) => setPhone(event.target.value)} required />
-              <label className="field-label" htmlFor="amount">Amount (KES)</label><input id="amount" type="number" min="1" max="70000" step="1"               value={amount ?? String(Math.floor(Number(summary.unpaid_credit_kes)))} onChange={(event) => setAmount(event.target.value)} required />
+            <form className="form-stack" onSubmit={(event) => { event.preventDefault(); setPaymentError(""); setNotice(""); startPayment.mutate({ phone: phone ?? defaultPhone, amount: amount ?? defaultAmount }); }}>
+              <label className="field-label" htmlFor="phone">M-Pesa number</label><input id="phone" type="tel" inputMode="tel"               value={phone ?? defaultPhone} onChange={(event) => setPhone(event.target.value)} required />
+              <label className="field-label" htmlFor="amount">Amount (KES)</label><input id="amount" type="number" min="1" max="70000" step="1"               value={amount ?? defaultAmount} onChange={(event) => setAmount(event.target.value)} required />
               <p className="form-help">Outstanding credit: {formatKES(summary.unpaid_credit_kes)}. You’ll approve the transaction on your phone.</p>
-              <button className="button button-primary button-wide" type="submit" disabled={startPayment.isPending || !Number(amount)}><ArrowUpRight size={16} />{startPayment.isPending ? "Sending prompt…" : "Request payment prompt"}</button>
+              <button className="button button-primary button-wide" type="submit" disabled={startPayment.isPending || !Number(amount ?? defaultAmount)}><ArrowUpRight size={16} />{startPayment.isPending ? "Sending prompt…" : "Request payment prompt"}</button>
             </form>
             {payment && <div className={`payment-status status-${payment.status?.toLowerCase()}`}><span className="payment-status-icon">{payment.status === "SUCCESS" ? <CheckCircle2 size={18} /> : <Clock3 size={18} />}</span><span><b>{payment.status_display || payment.status}</b><small>{payment.status === "PENDING" ? "Waiting for confirmation from M-Pesa…" : payment.mpesa_receipt_number || payment.result_desc || payment.checkout_request_id}</small></span><StatusPill value={payment.status} /></div>}
           </Panel>

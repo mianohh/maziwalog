@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import AppLayout from "./components/AppLayout";
 import { useAuth } from "./auth/useAuth";
+import { MANAGER_ROLES, ROLES, STAFF_ROLES, isClerk, isFarmer } from "./auth/roles";
 import Landing from "./pages/Landing";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
@@ -36,11 +37,6 @@ function ProtectedRoute({ children }) {
   return children;
 }
 
-// ## A cooler super admin carries manager-level powers inside its own cooler,
-// ## so every manager route accepts it alongside the manager role.
-const MANAGER_ROLES = ["MANAGER", "COOLER_ADMIN"];
-const STAFF_ROLES = ["MANAGER", "CLERK", "COOLER_ADMIN"];
-
 function RoleRoute({ children, allowedRoles }) {
   const { user } = useAuth();
   if (user.is_staff || allowedRoles.includes(user.role)) return children;
@@ -58,8 +54,8 @@ function SuperuserRoute({ children }) {
 
 function DashboardHome() {
   const { user } = useAuth();
-  if (user.role === "FARMER") return <FarmerPortal />;
-  if (user.role === "CLERK") return <Navigate to="/app/intake" replace />;
+  if (isFarmer(user)) return <FarmerPortal />;
+  if (isClerk(user)) return <Navigate to="/app/intake" replace />;
   return <Dashboard />;
 }
 
@@ -99,7 +95,7 @@ export default function App() {
             path="admin"
             element={<SuperuserRoute><CoolerAdmins /></SuperuserRoute>}
           />
-          <Route path="farmer" element={<RoleRoute allowedRoles={["FARMER"]}><FarmerPortal /></RoleRoute>} />
+          <Route path="farmer" element={<RoleRoute allowedRoles={[ROLES.FARMER]}><FarmerPortal /></RoleRoute>} />
         </Route>
         <Route path="/dashboard" element={<Navigate to="/app" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />

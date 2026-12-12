@@ -1,17 +1,19 @@
 import { ArrowUpRight, CircleDollarSign, Clock3, Smartphone } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "../auth/useAuth";
 import { ReceiptPreview } from "../components/PrintDocuments";
 import { EmptyState, ErrorState, InlineAlert, PageHeader, Panel, StatusPill, TableSkeleton } from "../components/ui";
-import { createStkPush, getFarmers, getPayments, getPaymentStatus } from "../services/api";
+import { createStkPush, getPayments } from "../services/api";
 import { useWorkspaceId } from "../services/queryKeys";
+import { useActiveCooler } from "../hooks/useActiveCooler";
+import { useFarmerPicker } from "../hooks/useFarmerPicker";
+import { useStkPoll } from "../hooks/useStkPoll";
 import { formatKES } from "../services/formatters";
 
 export default function Payments() {
-  const { user } = useAuth();
   const workspaceId = useWorkspaceId();
   const queryClient = useQueryClient();
+  const { cooler } = useActiveCooler();
   const [memberNumber, setMemberNumber] = useState("");
   const [phone, setPhone] = useState("");
   const [amount, setAmount] = useState("");
@@ -19,13 +21,13 @@ export default function Payments() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState(null);
-  const workspaces = user.coolers || user.memberships?.map((membership) => membership.cooler) || [];
-  const cooler = workspaces.find((workspace) => String(workspace.id) === String(user.active_cooler_id));
 
-  const farmersQuery = useQuery({
-    queryKey: ["farmers", "picker", workspaceId],
-    queryFn: getFarmers,
-  });
+  const {
+    farmers,
+    isPending: farmersPending,
+    error: farmersError,
+    refetch: refetchFarmers,
+  } = useFarmerPicker();
   const paymentsQuery = useQuery({
     queryKey: ["payments", workspaceId],
     queryFn: getPayments,
@@ -41,41 +43,20 @@ export default function Payments() {
     onError: (requestError) => setError(requestError.message),
   });
 
-  const farmers = (farmersQuery.data || []).filter((farmer) => farmer.is_active);
   const payments = paymentsQuery.data || [];
-  const queryError = farmersQuery.error?.message || paymentsQuery.error?.message;
+  const queryError = farmersError?.message || paymentsQuery.error?.message;
   const saving = sendPrompt.isPending;
 
-  const checkoutRequestId = currentPayment?.checkout_request_id;
-  useEffect(() => {
-    if (!checkoutRequestId || currentPayment?.status !== "PENDING") return undefined;
-    let active = true;
-    let timer;
-    let attempts = 0;
-
-    async function poll() {
-      try {
-        const status = await getPaymentStatus(checkoutRequestId);
-        if (!active) return;
-        setCurrentPayment(status);
-        if (status.status === "SUCCESS") {
-          setNotice("M-Pesa confirmed the payment.");
-          queryClient.invalidateQueries({ queryKey: ["payments", workspaceId] });
-        } else if (status.status === "PENDING" && attempts < 45) {
-          attempts += 1;
-          timer = window.setTimeout(poll, 4000);
-        }
-      } catch (requestError) {
-        if (active) setError(requestError.message);
+  useStkPoll(currentPayment, {
+    onStatus: (status) => {
+      setCurrentPayment(status);
+      if (status.status === "SUCCESS") {
+        setNotice("M-Pesa confirmed the payment.");
+        queryClient.invalidateQueries({ queryKey: ["payments", workspaceId] });
       }
-    }
-
-    timer = window.setTimeout(poll, 2500);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, [checkoutRequestId, currentPayment?.status, queryClient, workspaceId]);
+    },
+    onError: (requestError) => setError(requestError.message),
+  });
 
   function chooseFarmer(event) {
     const selected = event.target.value;
@@ -93,14 +74,14 @@ export default function Payments() {
 
   function retry() {
     setError("");
-    farmersQuery.refetch();
+    refetchFarmers();
     paymentsQuery.refetch();
   }
 
   return (
     <div className="page-stack">
       <PageHeader eyebrow="Co-op till" title="M-Pesa" description="Record shop repayments after the member approves the prompt on their phone." />
-      {error && <ErrorState error={error} onRetry={() => setError("")} />}
+      {error && <ErrorState error={error} actionLabel="Dismiss" onRetry={() => setError("")} />}
       {!error && queryError && <ErrorState error={queryError} onRetry={retry} />}
       {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
       {receipt && <ReceiptPreview kind="payment" record={receipt} cooler={cooler} onClose={() => setReceipt(null)} />}
@@ -118,7 +99,7 @@ export default function Payments() {
             <input id="payment-amount" type="number" min="1" max="70000" step="1" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0" required />
             <p className="form-help">This request is recorded against the farmer’s store-credit balance after M-Pesa confirms it.</p>
             <button className="button button-primary button-wide" type="submit" disabled={saving || !farmers.length}><ArrowUpRight size={16} />{saving ? "Sending request…" : "Send STK prompt"}</button>
-            {!farmers.length && !farmersQuery.isPending && <p className="form-help">Add an active farmer before requesting a payment.</p>}
+            {!farmers.length && !farmersPending && <p className="form-help">Add an active farmer before requesting a payment.</p>}
           </form>
           {currentPayment && <div className={`payment-status status-${currentPayment.status?.toLowerCase()}`}><span className="payment-status-icon"><Clock3 size={18} /></span><span><b>{currentPayment.status_display || currentPayment.status}</b><small>{currentPayment.mpesa_receipt_number || currentPayment.result_desc || currentPayment.checkout_request_id}</small></span><StatusPill value={currentPayment.status} /></div>}
         </Panel>

@@ -1,17 +1,17 @@
 import { AlertTriangle, Check, Milk, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "../auth/useAuth";
 import { ReceiptPreview } from "../components/PrintDocuments";
 import { ErrorState, InlineAlert, PageHeader, Panel, TableSkeleton } from "../components/ui";
-import { createIntake, getFarmers, getIntakes } from "../services/api";
+import { createIntake, getIntakes } from "../services/api";
 import { useWorkspaceId } from "../services/queryKeys";
-import { formatDate, formatLitres } from "../services/formatters";
+import { useActiveCooler } from "../hooks/useActiveCooler";
+import { useFarmerPicker } from "../hooks/useFarmerPicker";
+import { formatDate, formatLitres, todayISO } from "../services/formatters";
 
-const today = () => new Date().toLocaleDateString("en-CA");
 const emptyForm = () => ({
   member_number: "",
-  collection_date: today(),
+  collection_date: todayISO(),
   session: "MORNING",
   accepted_litres: "",
   rejected_litres: "0",
@@ -19,20 +19,20 @@ const emptyForm = () => ({
 });
 
 export default function Intake() {
-  const { user } = useAuth();
   const workspaceId = useWorkspaceId();
   const queryClient = useQueryClient();
+  const { cooler } = useActiveCooler();
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState(null);
-  const workspaces = user.coolers || user.memberships?.map((membership) => membership.cooler) || [];
-  const cooler = workspaces.find((workspace) => String(workspace.id) === String(user.active_cooler_id));
 
-  const farmersQuery = useQuery({
-    queryKey: ["farmers", "picker", workspaceId],
-    queryFn: getFarmers,
-  });
+  const {
+    farmers,
+    isPending: farmersPending,
+    error: farmersError,
+    refetch: refetchFarmers,
+  } = useFarmerPicker();
   const ledgerQuery = useQuery({
     queryKey: ["intakes", workspaceId, form.collection_date],
     queryFn: () => getIntakes({ date: form.collection_date }),
@@ -53,9 +53,8 @@ export default function Intake() {
     onError: (requestError) => setError(requestError.message),
   });
 
-  const farmers = farmersQuery.data || [];
   const entries = ledgerQuery.data || [];
-  const queryError = farmersQuery.error?.message || ledgerQuery.error?.message;
+  const queryError = farmersError?.message || ledgerQuery.error?.message;
   const saving = recordIntake.isPending;
 
   function update(event) {
@@ -76,7 +75,7 @@ export default function Intake() {
 
   function retry() {
     setError("");
-    farmersQuery.refetch();
+    refetchFarmers();
     ledgerQuery.refetch();
   }
 
@@ -86,7 +85,7 @@ export default function Intake() {
   return (
     <div className="page-stack">
       <PageHeader eyebrow="Collection ledger" title="Milk intake" description="Record each farmer delivery as it arrives at the collection point." />
-      {error && <ErrorState error={error} onRetry={() => setError("")} />}
+      {error && <ErrorState error={error} actionLabel="Dismiss" onRetry={() => setError("")} />}
       {!error && queryError && <ErrorState error={queryError} onRetry={retry} />}
       {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
       {receipt && <ReceiptPreview kind="slip" record={receipt.record} cooler={cooler} reprint={receipt.reprint} onClose={() => setReceipt(null)} />}
@@ -96,7 +95,7 @@ export default function Intake() {
             <label className="field-label" htmlFor="member_number">Farmer</label>
             <select id="member_number" name="member_number" value={form.member_number} onChange={update} required>
               <option value="">Select a farmer</option>
-              {farmers.filter((farmer) => farmer.is_active).map((farmer) => (
+              {farmers.map((farmer) => (
                 <option key={farmer.id} value={farmer.member_number}>{farmer.full_name} · {farmer.member_number}</option>
               ))}
             </select>
@@ -114,7 +113,7 @@ export default function Intake() {
             <button className="button button-primary button-wide" type="submit" disabled={saving || !farmers.length}>
               <Check size={16} /> {saving ? "Saving delivery…" : "Save delivery"}
             </button>
-            {!farmers.length && !farmersQuery.isPending && <p className="form-help">Register a farmer before recording an intake.</p>}
+            {!farmers.length && !farmersPending && <p className="form-help">Register a farmer before recording an intake.</p>}
           </form>
         </Panel>
 

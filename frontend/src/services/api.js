@@ -8,7 +8,6 @@ export const BACKEND_URL = (
 
 const TOKEN_KEY = "maziwalog.token";
 const COOLER_KEY = "maziwalog.cooler";
-const inFlightGetRequests = new Map();
 
 export function getToken() {
   return sessionStorage.getItem(TOKEN_KEY);
@@ -49,7 +48,14 @@ async function errorMessage(response) {
     .join(" ");
 }
 
-export function apiRequest(path, options = {}) {
+/**
+ * The one fetch wrapper for the API.
+ *
+ * ## Deduplication of identical GETs belongs to React Query (one cache, one
+ * ## in-flight entry per query key) — this layer just shapes requests and
+ * ## turns non-2xx responses into Errors carrying the server's message.
+ */
+async function apiRequest(path, options = {}) {
   const headers = new Headers(options.headers || {});
   headers.set("Accept", "application/json");
 
@@ -59,39 +65,19 @@ export function apiRequest(path, options = {}) {
   if (coolerId) headers.set("X-Cooler-ID", coolerId);
   if (options.body !== undefined) headers.set("Content-Type", "application/json");
 
-  const method = (options.method || "GET").toUpperCase();
-  const request = async () => {
-    const response = await fetch(`${API_BASE}${path}`, {
-      ...options,
-      headers,
-      credentials: "include",
-      body:
-        options.body === undefined ? undefined : JSON.stringify(options.body),
-    });
-    if (!response.ok) {
-      const error = new Error(await errorMessage(response));
-      error.status = response.status;
-      throw error;
-    }
-    if (response.status === 204) return null;
-    return response.json();
-  };
-
-  if (method !== "GET" || !token) return request();
-
-  const key = JSON.stringify([path, token, coolerId]);
-  const pendingRequest = inFlightGetRequests.get(key);
-  if (pendingRequest) return pendingRequest;
-
-  const pending = request();
-  inFlightGetRequests.set(key, pending);
-  const clearPending = () => {
-    if (inFlightGetRequests.get(key) === pending) {
-      inFlightGetRequests.delete(key);
-    }
-  };
-  pending.then(clearPending, clearPending);
-  return pending;
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+  });
+  if (!response.ok) {
+    const error = new Error(await errorMessage(response));
+    error.status = response.status;
+    throw error;
+  }
+  if (response.status === 204) return null;
+  return response.json();
 }
 
 export function login(email, password) {
@@ -224,24 +210,6 @@ export function markStatementPaid(id, receipt) {
     method: "POST",
     body: { receipt },
   });
-}
-
-export async function downloadStatementPdf(id) {
-  const token = getToken();
-  const headers = new Headers();
-  if (token) headers.set("Authorization", `Token ${token}`);
-  const coolerId = getCoolerId();
-  if (coolerId) headers.set("X-Cooler-ID", coolerId);
-  const response = await fetch(`${API_BASE}/statements/${id}/pdf/`, {
-    headers,
-    credentials: "include",
-  });
-  if (!response.ok) {
-    const error = new Error(await errorMessage(response));
-    error.status = response.status;
-    throw error;
-  }
-  return response.blob();
 }
 
 export function getRates() {

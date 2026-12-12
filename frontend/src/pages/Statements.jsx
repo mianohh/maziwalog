@@ -64,7 +64,7 @@ export default function Statements() {
   return (
     <div className="page-stack">
       <PageHeader eyebrow="Month-end reconciliation" title="Statements" description="Reconcile accepted milk, shop credit, and payout receipts." actions={<button className="button button-primary" onClick={() => generate.mutate()} disabled={busyGenerate}><RefreshCw size={16} />{busyGenerate ? "Generating…" : "Generate statements"}</button>} />
-      {mutationError && <ErrorState error={mutationError} onRetry={() => { generate.reset(); markPaid.reset(); }} />}
+      {mutationError && <ErrorState error={mutationError} actionLabel="Dismiss" onRetry={() => { generate.reset(); markPaid.reset(); }} />}
       {!mutationError && queryError && <ErrorState error={queryError} onRetry={() => statementsQuery.refetch()} />}
       {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
       {data?.prior_month_open && <InlineAlert>Close the prior month before printing this statement.</InlineAlert>}

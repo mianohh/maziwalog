@@ -4,15 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EmptyState, ErrorState, InlineAlert, LoadingState, PageHeader, Panel, TableSkeleton } from "../components/ui";
 import { approveClerkAccess, createRate, getRates } from "../services/api";
 import { useWorkspaceId } from "../services/queryKeys";
-import { formatDate, formatKES } from "../services/formatters";
-
-const today = () => new Date().toLocaleDateString("en-CA");
+import { formatDate, formatKES, todayISO } from "../services/formatters";
 
 export default function Settings() {
   const workspaceId = useWorkspaceId();
   const queryClient = useQueryClient();
   const [rate, setRate] = useState("");
-  const [effectiveDate, setEffectiveDate] = useState(today());
+  const [effectiveDate, setEffectiveDate] = useState(todayISO());
   const [clerkEmail, setClerkEmail] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -59,7 +57,7 @@ export default function Settings() {
   return (
     <div className="page-stack">
       <PageHeader eyebrow="Cooperative rates" title="Rate" description="Review the collection centre and set the rate used in monthly reconciliation." />
-      {mutationError && <ErrorState error={mutationError} onRetry={() => { addRate.reset(); approveClerk.reset(); }} />}
+      {mutationError && <ErrorState error={mutationError} actionLabel="Dismiss" onRetry={() => { addRate.reset(); approveClerk.reset(); }} />}
       {!mutationError && queryError && <ErrorState error={queryError} onRetry={() => ratesQuery.refetch()} />}
       {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
       {ratesQuery.isPending ? (

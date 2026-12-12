@@ -85,7 +85,7 @@ export default function Farmers() {
   return (
     <div className="page-stack">
       <PageHeader eyebrow="People and membership" title="Members" description="Keep member details accurate across intake, credit, and payout records." />
-      {error && <ErrorState error={error} onRetry={() => setError("")} />}
+      {error && <ErrorState error={error} actionLabel="Dismiss" onRetry={() => setError("")} />}
       {!error && queryError && <ErrorState error={queryError} onRetry={() => registerQuery.refetch()} />}
       {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
       {registerQuery.isPending ? (

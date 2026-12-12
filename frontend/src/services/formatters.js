@@ -17,3 +17,8 @@ export function formatDate(value, options = { day: "numeric", month: "short", ye
   if (!value) return "—";
   return new Intl.DateTimeFormat("en-KE", options).format(new Date(`${value}T00:00:00`));
 }
+
+/** Today's local date as YYYY-MM-DD — the value format a date input wants. */
+export function todayISO() {
+  return new Date().toLocaleDateString("en-CA");
+}

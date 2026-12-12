@@ -16,6 +16,8 @@ import {
 import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
+import { canManage, isFarmer, isSuperUser } from "../auth/roles";
+import { useActiveCooler } from "../hooks/useActiveCooler";
 import BrandLockup from "./BrandLockup";
 
 const routeLabels = {
@@ -52,34 +54,32 @@ export default function AppLayout() {
   const location = useLocation();
   const navigate  = useNavigate();
 
-  const workspaces    = user.coolers || user.memberships?.map((m) => m.cooler) || [];
-  const activeWorkspace = workspaces.find((w) => String(w.id) === String(user.active_cooler_id));
+  const { workspaces, cooler: activeWorkspace } = useActiveCooler();
   const canSwitchWorkspace = user.is_staff || workspaces.length > 1;
 
-  const isFarmer = user.role === "FARMER";
-  const isClerk  = user.role === "CLERK";
-  const canManage = !isFarmer && !isClerk;
-  const isSuperUser = Boolean(user.is_superuser);
+  const showFarmerNav    = isFarmer(user);
+  const showManagerItems = canManage(user);
+  const showAdminItems   = isSuperUser(user);
 
   const opsItems = [
-    ...(canManage  ? [{ to: "/app",          label: "Dashboard",   Icon: LayoutGrid,     end: true }] : []),
+    ...(showManagerItems ? [{ to: "/app",          label: "Dashboard",   Icon: LayoutGrid,     end: true }] : []),
     { to: "/app/intake",   label: "Milk Intake", Icon: ClipboardList },
     { to: "/app/farmers",  label: "Members",     Icon: Users },
     { to: "/app/credits",  label: "Agrovet",     Icon: ShoppingCart },
   ];
-  const financeItems = canManage ? [
+  const financeItems = showManagerItems ? [
     { to: "/app/statements", label: "Statements", Icon: Sprout },
   ] : [];
   const paymentItems = [
     { to: "/app/payments", label: "M-Pesa", Icon: Phone },
   ];
-  const settingsItems = canManage ? [
+  const settingsItems = showManagerItems ? [
     { to: "/app/settings", label: "Settings", Icon: Gauge },
   ] : [];
-  const farmerItems = isFarmer ? [
+  const farmerItems = showFarmerNav ? [
     { to: "/app/farmer", label: "My Milk", Icon: Sprout },
   ] : [];
-  const adminItems = isSuperUser ? [
+  const adminItems = showAdminItems ? [
     { to: "/app/admin", label: "Cooler admins", Icon: ShieldCheck },
   ] : [];
 
@@ -95,8 +95,12 @@ export default function AppLayout() {
 
   async function handleSignOut() {
     try {
-      await signOut();
+      // ## Leave the workspace route before the user is cleared: clearing it
+      // ## while /app is still mounted races ProtectedRoute's redirect to
+      // ## /login against the navigate below, and sign-out could land on the
+      // ## login screen instead of the landing page.
       navigate("/", { replace: true });
+      await signOut();
     } catch (err) {
       navigate("/login", {
         replace: true,
@@ -129,7 +133,7 @@ export default function AppLayout() {
           </button>
         </div>
 
-        {isFarmer ? (
+        {showFarmerNav ? (
           <>
             <div className="sidebar-label">My Account</div>
             <nav className="sidebar-nav">

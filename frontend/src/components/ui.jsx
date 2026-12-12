@@ -87,12 +87,19 @@ export function TableSkeleton({ rows = 6, columns = 4, label = "Loading recordsâ
   );
 }
 
-export function ErrorState({ error, onRetry }) {
+/**
+ * A failed load or action.
+ *
+ * ## ``actionLabel`` matters: pages that only clear a local error say
+ * ## "Dismiss", pages that re-fetch say "Try again" â€” a button that claims
+ * ## to retry but only hides the message is a lie.
+ */
+export function ErrorState({ error, onRetry, actionLabel = "Try again" }) {
   return (
     <div className="state-card state-error" role="alert">
       <AlertCircle size={21} />
       <span>{error || "Something went wrong while loading this section."}</span>
-      {onRetry && <button className="button button-outline button-small" onClick={onRetry}>Try again</button>}
+      {onRetry && <button className="button button-outline button-small" onClick={onRetry}>{actionLabel}</button>}
     </div>
   );
 }

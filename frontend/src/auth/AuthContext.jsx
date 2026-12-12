@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import AuthContext from "./context";
 import { queryClient } from "../services/queryClient";
 import {
@@ -45,7 +45,15 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState("");
 
+  // ## Identity commits are sequenced: a response from a request that a newer
+  // ## one has already superseded is dropped instead of being applied late.
+  // ## Without this, two overlapping workspace switches could land out of
+  // ## order and leave the UI on one cooler while the API header points at
+  // ## another.
+  const sequenceRef = useRef(0);
+
   const applyIdentity = useCallback((identity) => {
+    sequenceRef.current += 1;
     const workspace = preferredWorkspace(identity);
     if (workspace) setCoolerId(workspace.cooler.id);
     else if (!identity?.is_staff) setCoolerId(null);
@@ -54,14 +62,20 @@ export function AuthProvider({ children }) {
   }, []);
 
   const refreshUser = useCallback(async () => {
-    const identity = await getCurrentUser();
+    const sequence = ++sequenceRef.current;
+    const superseded = () => sequence !== sequenceRef.current;
+
+    let identity = await getCurrentUser();
+    if (superseded()) return null;
+
     const workspace = preferredWorkspace(identity);
     if (
       workspace &&
       String(identity.active_cooler_id) !== String(workspace.cooler.id)
     ) {
       setCoolerId(workspace.cooler.id);
-      return applyIdentity(await getCurrentUser());
+      identity = await getCurrentUser();
+      if (superseded()) return null;
     }
     return applyIdentity(identity);
   }, [applyIdentity]);
@@ -118,30 +132,32 @@ export function AuthProvider({ children }) {
     };
   }, [applyIdentity, refreshUser]);
 
+  // ## Both credential flows end the same way: store the fresh token, then
+  // ## commit the identity (which also supersedes any in-flight refresh).
+  const establishSession = useCallback(
+    async (identity) => {
+      setToken(identity.token);
+      return applyIdentity(identity);
+    },
+    [applyIdentity],
+  );
+
   const signIn = useCallback(
     async (email, password) => {
       setAuthError("");
       queryClient.clear();
-      const identity = await requestLogin(email, password);
-      setToken(identity.token);
-      const workspace = preferredWorkspace(identity);
-      if (workspace) setCoolerId(workspace.cooler.id);
-      return applyIdentity(identity);
+      return establishSession(await requestLogin(email, password));
     },
-    [applyIdentity],
+    [establishSession],
   );
 
   const signUp = useCallback(
     async (data) => {
       setAuthError("");
       queryClient.clear();
-      const identity = await registerAccount(data);
-      setToken(identity.token);
-      const workspace = preferredWorkspace(identity);
-      if (workspace) setCoolerId(workspace.cooler.id);
-      return applyIdentity(identity);
+      return establishSession(await registerAccount(data));
     },
-    [applyIdentity],
+    [establishSession],
   );
 
   const completeWorkspaceSetup = useCallback(

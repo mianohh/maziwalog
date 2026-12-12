@@ -1,31 +1,31 @@
 import { ArrowDownLeft, Boxes, CircleDollarSign, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "../auth/useAuth";
 import { ReceiptPreview } from "../components/PrintDocuments";
 import { EmptyState, ErrorState, InlineAlert, PageHeader, Panel, TableSkeleton } from "../components/ui";
-import { createCredit, getCredits, getFarmers } from "../services/api";
+import { createCredit, getCredits } from "../services/api";
 import { useWorkspaceId } from "../services/queryKeys";
-import { formatDate, formatKES } from "../services/formatters";
+import { useActiveCooler } from "../hooks/useActiveCooler";
+import { useFarmerPicker } from "../hooks/useFarmerPicker";
+import { formatDate, formatKES, todayISO } from "../services/formatters";
 
-const today = () => new Date().toLocaleDateString("en-CA");
-const emptyForm = () => ({ member_number: "", item_name: "", quantity: "1", unit_price_kes: "", transaction_date: today() });
+const emptyForm = () => ({ member_number: "", item_name: "", quantity: "1", unit_price_kes: "", transaction_date: todayISO() });
 
 export default function Credits() {
-  const { user } = useAuth();
   const workspaceId = useWorkspaceId();
   const queryClient = useQueryClient();
+  const { cooler } = useActiveCooler();
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [receipt, setReceipt] = useState(null);
-  const workspaces = user.coolers || user.memberships?.map((membership) => membership.cooler) || [];
-  const cooler = workspaces.find((workspace) => String(workspace.id) === String(user.active_cooler_id));
 
-  const farmersQuery = useQuery({
-    queryKey: ["farmers", "picker", workspaceId],
-    queryFn: getFarmers,
-  });
+  const {
+    farmers,
+    isPending: farmersPending,
+    error: farmersError,
+    refetch: refetchFarmers,
+  } = useFarmerPicker();
   const creditsQuery = useQuery({
     queryKey: ["credits", workspaceId],
     queryFn: getCredits,
@@ -50,10 +50,9 @@ export default function Credits() {
     onError: (requestError) => setError(requestError.message),
   });
 
-  const farmers = (farmersQuery.data || []).filter((farmer) => farmer.is_active);
   const credits = creditsQuery.data?.transactions || [];
   const total = creditsQuery.data?.total_kes || "0";
-  const queryError = farmersQuery.error?.message || creditsQuery.error?.message;
+  const queryError = farmersError?.message || creditsQuery.error?.message;
   const saving = recordCredit.isPending;
 
   const calculatedTotal = useMemo(
@@ -75,14 +74,14 @@ export default function Credits() {
 
   function retry() {
     setError("");
-    farmersQuery.refetch();
+    refetchFarmers();
     creditsQuery.refetch();
   }
 
   return (
     <div className="page-stack">
       <PageHeader eyebrow="Agrovet and dairy-meal ledger" title="Agrovet" description="Record dairy meal, salt, and minerals on the shop book. This is credit, not a till sale." />
-      {error && <ErrorState error={error} onRetry={() => setError("")} />}
+      {error && <ErrorState error={error} actionLabel="Dismiss" onRetry={() => setError("")} />}
       {!error && queryError && <ErrorState error={queryError} onRetry={retry} />}
       {notice && <InlineAlert tone="success">{notice}</InlineAlert>}
       {receipt && <ReceiptPreview kind="credit" record={receipt.record} cooler={cooler} shopBalance={receipt.shopBalance} reprint={receipt.reprint} onClose={() => setReceipt(null)} />}
@@ -107,7 +106,7 @@ export default function Credits() {
             <div><label className="field-label" htmlFor="transaction_date">Date issued</label><input id="transaction_date" name="transaction_date" type="date" value={form.transaction_date} onChange={update} required /></div>
             <div className="total-preview"><span>Transaction total</span><strong>{formatKES(calculatedTotal, 2)}</strong></div>
             <button className="button button-primary button-wide" type="submit" disabled={saving || !farmers.length}><Plus size={16} />{saving ? "Recording credit…" : "Record credit"}</button>
-            {!farmers.length && !farmersQuery.isPending && <p className="form-help">Add an active farmer before issuing store credit.</p>}
+            {!farmers.length && !farmersPending && <p className="form-help">Add an active farmer before issuing store credit.</p>}
           </form>
         </Panel>
 
