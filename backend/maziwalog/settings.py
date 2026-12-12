@@ -1,6 +1,8 @@
 """Django settings for MaziwaLog."""
 
+import hashlib
 import os
+import tempfile
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -139,6 +141,35 @@ if not _tidb_host:
         "connection (TIDB_HOST / TIDB_PORT / TIDB_NAME / TIDB_USER / "
         "TIDB_PASSWORD) in the environment."
     )
+
+
+def _tidb_ca_file() -> str:
+    """
+    CA bundle path for the TiDB TLS connection.
+
+    ``TIDB_SSL_CA_CERT`` is a filesystem path in local ``.env`` files, but on
+    Render it is dashboard-managed and may hold a path from another machine,
+    a blank value, or raw PEM text. Accept all three shapes; anything
+    unusable falls back to the bundled ISRG Root X1 — the root the TiDB
+    Cloud gateway certificate chains to — so a stale env value can never
+    fail a deploy at the database connection.
+    """
+    raw = os.getenv("TIDB_SSL_CA_CERT", "").strip()
+    if raw and os.path.isfile(raw):
+        return raw
+    if "BEGIN CERTIFICATE" in raw:
+        ## mysqlclient needs a path, so persist PEM pasted into the env
+        ## under /tmp, named by content (atomic replace: gunicorn workers
+        ## resolve this concurrently at boot).
+        pem = Path(tempfile.gettempdir()) / (
+            "maziwalog-tidb-ca-" + hashlib.sha256(raw.encode()).hexdigest()[:16] + ".pem"
+        )
+        if not pem.is_file():
+            tmp = pem.with_name(f"{pem.name}.{os.getpid()}")
+            tmp.write_text(raw + ("" if raw.endswith("\n") else "\n"))
+            os.replace(tmp, pem)
+        return str(pem)
+    return str(BASE_DIR / "certs" / "isrgrootx1.pem")
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
@@ -152,7 +183,7 @@ DATABASES = {
         "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
             "ssl": {
-                "ca": os.getenv("TIDB_SSL_CA_CERT", "/etc/ssl/certs/ca-certificates.crt"),
+                "ca": _tidb_ca_file(),
             },
             "charset": "utf8mb4",
         },
