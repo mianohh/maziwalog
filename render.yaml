@@ -12,7 +12,11 @@ services:
     region: singapore
     plan: starter
     ## The SPA is built first so myapp.views.spa can serve frontend/dist.
-    buildCommand: npm --prefix ../frontend ci && npm --prefix ../frontend run build && pip install -r requirements.txt && python manage.py check --deploy && python manage.py collectstatic --no-input
+    ## createcachetable is idempotent and provisions the shared (per-worker)
+    ## cache table used by settings.CACHES. The test -f guard fails the build
+    ## (keeping the last healthy deploy) if vite did not actually produce
+    ## dist — otherwise the service would boot straight into spa()'s 503.
+    buildCommand: npm --prefix ../frontend ci && npm --prefix ../frontend run build && test -f ../frontend/dist/index.html && pip install -r requirements.txt && python manage.py check --deploy && python manage.py createcachetable && python manage.py collectstatic --no-input
     preDeployCommand: python manage.py migrate --noinput
     startCommand: gunicorn maziwalog.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60 --access-logfile - --error-logfile -
     healthCheckPath: /health/
@@ -23,6 +27,9 @@ services:
         generateValue: true
       - key: DEBUG
         value: "false"
+      ## Shared across both gunicorn workers (see settings.CACHES).
+      - key: CACHE_BACKEND
+        value: django.core.cache.backends.db.DatabaseCache
       - key: TIDB_HOST
         sync: false
       - key: TIDB_PORT
@@ -59,7 +66,8 @@ services:
         value: production
       - key: DARAJA_CALLBACK_URL
         value: https://maziwalog.tech/payments/daraja/callback/
-      ## Append ?secret=<value> to DARAJA_CALLBACK_URL to reject unsigned posts.
+      ## Appended automatically to every STK callback URL, and required: the
+      ## webhook rejects posts without it and STK pushes fail without it.
       - key: DARAJA_CALLBACK_SECRET
         sync: false
       - key: GOOGLE_CLIENT_ID
