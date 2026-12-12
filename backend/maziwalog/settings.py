@@ -288,10 +288,18 @@ REST_FRAMEWORK = {
     },
 }
 
+## One cache for every gunicorn worker: LocMem is per-process, which would
+## split the Daraja OAuth token, the STK poll cooldown and DRF's auth
+## throttles across workers (each worker keeping its own copy). The database
+## backend shares TiDB — no extra service — and needs the cache table, which
+## render.yaml's buildCommand creates via `manage.py createcachetable`.
+## Set CACHE_BACKEND=locmem for a single-process dev server.
 CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
-        "LOCATION": "maziwalog",
+        "BACKEND": os.getenv(
+            "CACHE_BACKEND", "django.core.cache.backends.locmem.LocMemCache"
+        ),
+        "LOCATION": os.getenv("CACHE_LOCATION", "django_cache"),
     }
 }
 
@@ -346,7 +354,9 @@ DARAJA_CALLBACK_URL = os.getenv(
     "http://127.0.0.1:8000/payments/daraja/callback/",
 )
 ## The webhook is csrf_exempt by necessity; this secret stops an unauthenticated
-## POST from faking a successful payment.
+## POST from faking a successful payment. DarajaClient appends it to the
+## callback URL on every STK push, and the endpoint *requires* it — with no
+## secret configured the webhook rejects everything (fail closed).
 DARAJA_CALLBACK_SECRET = os.getenv("DARAJA_CALLBACK_SECRET", "")
 
 ## No EMAIL_HOST prints mail to the logs instead of losing it to a broken

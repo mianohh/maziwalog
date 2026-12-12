@@ -13,6 +13,19 @@ MANAGER_CLERK = (
 )
 FARMER_CLERK = (Membership.Role.FARMER, Membership.Role.CLERK)
 
+## Manager-level authority: the cooler manager and the one-cooler super admin.
+## Anything that moves money or changes payout rules sits behind this.
+MANAGER_LEVEL = (Membership.Role.MANAGER, Membership.Role.COOLER_ADMIN)
+
+## Every seat in the workspace. Self-service actions a farmer may perform on
+## their own behalf (e.g. prompting an STK push) plus everything staff do.
+ALL_MEMBER_ROLES = (
+    Membership.Role.MANAGER,
+    Membership.Role.CLERK,
+    Membership.Role.COOLER_ADMIN,
+    Membership.Role.FARMER,
+)
+
 ## Roles a visitor may claim for themselves at signup. Manager and cooler
 ## super admin are granted by staff / a superuser only.
 SELF_SERVE_ROLES = (Membership.Role.FARMER, Membership.Role.CLERK)
@@ -47,7 +60,9 @@ class HasRole(IsCoolerMember):
             return False
         allowed = getattr(view, "allowed_roles", None)
         if not allowed:
-            return True
+            ## Fail closed: a view that forgot to declare its roles must not
+            ## open itself to every member of the workspace.
+            return False
         if request.user.is_superuser or request.user.is_staff:
             return True
         return getattr(request, "role", None) in allowed

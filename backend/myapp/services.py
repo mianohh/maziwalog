@@ -1,3 +1,4 @@
+import logging
 import re
 import uuid
 from datetime import date, datetime
@@ -22,6 +23,8 @@ from .models import (
 )
 
 ZERO = Decimal("0.00")
+
+logger = logging.getLogger(__name__)
 
 
 ## Registration helpers (shared by the REST API and the allauth signup form)
@@ -367,4 +370,80 @@ def initiate_stk_push(*, cooler, farmer, phone, amount, purpose, user=None):
             "updated_at",
         ]
     )
+    return txn
+
+
+## M-Pesa result reconciliation
+##
+## One state machine for both Daraja result sources: the webhook
+## (``myapp.views.daraja_callback``) and the synchronous status poller
+## (``api.views.PaymentStatus``). Both must agree on how a row converges to
+## SUCCESS / FAILED, so the rules live here and nowhere else.
+
+
+def receipt_from_callback_payload(payload) -> str | None:
+    """``MpesaReceiptNumber`` out of a Daraja stkCallback payload, if present."""
+    try:
+        items = payload["Body"]["stkCallback"].get("CallbackMetadata", {}).get("Item", [])
+    except (AttributeError, KeyError, TypeError):
+        return None
+    for item in items:
+        if isinstance(item, dict) and item.get("Name") == "MpesaReceiptNumber":
+            return item.get("Value")
+    return None
+
+
+def apply_daraja_result(
+    txn: MpesaTransaction,
+    *,
+    result_code: int,
+    result_desc: str = "",
+    payload=None,
+    receipt: str | None = None,
+) -> MpesaTransaction:
+    """
+    Converge one transaction row on a Daraja result. Idempotent.
+
+    * A row already SUCCESS is never downgraded — a late or replayed
+      callback cannot steal a settled payment.
+    * A receipt number already owned by another row fails this row instead
+      of raising (the unique index would otherwise 500 the webhook) and
+      records why, so the conflict is visible in the ledger.
+    * ``payload`` (the raw webhook body) is stored when provided, so the
+      audit trail keeps Safaricom's exact words.
+
+    Callers hold the row lock (``select_for_update``) when racing the
+    webhook; the poller calls it on a plain row.
+    """
+    if txn.status == MpesaTransaction.Status.SUCCESS:
+        return txn
+
+    if receipt is None and payload is not None:
+        receipt = receipt_from_callback_payload(payload)
+
+    txn.result_code = int(result_code)
+    txn.result_desc = (result_desc or "")[:255]
+    if payload is not None:
+        txn.raw_callback_payload = payload
+
+    if int(result_code) == 0:
+        if receipt and MpesaTransaction.objects.filter(
+            mpesa_receipt_number=receipt
+        ).exclude(pk=txn.pk).exists():
+            logger.warning(
+                "Duplicate M-Pesa receipt %s reported for %s", receipt,
+                txn.checkout_request_id,
+            )
+            txn.status = MpesaTransaction.Status.FAILED
+            txn.result_desc = (
+                f"Receipt {receipt} was already recorded on another transaction"
+            )
+        else:
+            if receipt:
+                txn.mpesa_receipt_number = receipt
+            txn.status = MpesaTransaction.Status.SUCCESS
+    else:
+        txn.status = MpesaTransaction.Status.FAILED
+
+    txn.save()
     return txn

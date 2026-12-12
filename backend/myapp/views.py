@@ -8,6 +8,7 @@ Daraja callback. See ``spa`` below and the catch-all in ``maziwalog/urls.py``.
 import json
 import logging
 import mimetypes
+import secrets
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -19,6 +20,7 @@ from django.shortcuts import redirect
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_POST
 
+from . import services
 from .models import MpesaTransaction
 
 logger = logging.getLogger(__name__)
@@ -98,15 +100,65 @@ def home(request):
     return spa(request)
 
 
+def _callback_secret_ok(request) -> bool:
+    """
+    Shared-secret check for the Daraja webhook.
+
+    Daraja only lets us place the secret in the callback *query string*
+    (``DARAJA_CALLBACK_URL`` carries it; see ``DarajaClient``), so that is
+    the primary channel — an ``X-Callback-Secret`` header is accepted too
+    for internal callers. Fail closed: with no secret configured the
+    endpoint rejects everything rather than accepting forged payments.
+    """
+    configured = getattr(settings, "DARAJA_CALLBACK_SECRET", "")
+    if not configured:
+        return False
+    provided = request.headers.get("X-Callback-Secret") or request.GET.get("secret") or ""
+    ## Bytes so a non-ASCII probe cannot raise inside compare_digest.
+    return secrets.compare_digest(
+        provided.encode("utf-8"), configured.encode("utf-8")
+    )
+
+
+def _await_recorded_transaction(checkout_id: str):
+    """
+    Find the row for ``checkout_id``, retrying briefly.
+
+    A callback can beat our own UPDATE of the CheckoutRequestID by a few
+    hundred milliseconds; re-read rather than ACKing a payment we never
+    recorded. The retry loop deliberately runs *before* any row lock is
+    taken — sleeping while holding ``select_for_update`` would block the
+    very UPDATE we are waiting for.
+    """
+    for attempt in range(CALLBACK_LOOKUP_ATTEMPTS):
+        txn = MpesaTransaction.objects.filter(checkout_request_id=checkout_id).first()
+        if txn is not None:
+            return txn
+        if attempt < CALLBACK_LOOKUP_ATTEMPTS - 1:
+            time.sleep(CALLBACK_LOOKUP_DELAY_SECONDS)
+    return None
+
+
 @csrf_exempt
 @require_POST
 def daraja_callback(request):
-    """Idempotent webhook. Always ACK so Safaricom stops retrying."""
+    """Idempotent webhook. Always ACK a valid post so Safaricom stops retrying."""
     secret = getattr(settings, "DARAJA_CALLBACK_SECRET", "")
-    if secret and request.GET.get("secret") != secret:
+    if not secret:
+        ## Fail closed: an unauthenticated POST must never mark a payment paid.
+        logger.error(
+            "DARAJA_CALLBACK_SECRET is not configured; rejecting the M-Pesa "
+            "callback. Set it in the environment (and keep it out of git)."
+        )
+        return JsonResponse(
+            {"ResultCode": 1, "ResultDesc": "Callback secret not configured"},
+            status=503,
+        )
+    if not _callback_secret_ok(request):
         return JsonResponse(
             {"ResultCode": 1, "ResultDesc": "Unauthorized"}, status=403
         )
+
     try:
         payload = json.loads(request.body.decode("utf-8"))
         stk_callback = payload["Body"]["stkCallback"]
@@ -116,55 +168,27 @@ def daraja_callback(request):
     except (KeyError, ValueError, TypeError, json.JSONDecodeError):
         return JsonResponse({"ResultCode": 1, "ResultDesc": "Invalid payload"}, status=400)
 
-    with transaction.atomic():
-        txn = None
-        for attempt in range(CALLBACK_LOOKUP_ATTEMPTS):
-            txn = (
-                MpesaTransaction.objects.select_for_update()
-                .filter(checkout_request_id=checkout_id)
-                .first()
+    txn = _await_recorded_transaction(checkout_id)
+    if txn is None:
+        logger.warning(
+            "Daraja callback for unknown CheckoutRequestID %s", checkout_id
+        )
+        return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
+
+    try:
+        with transaction.atomic():
+            ## Re-read under the row lock: the poller may have settled it
+            ## between the lookup above and here.
+            locked = MpesaTransaction.objects.select_for_update().get(pk=txn.pk)
+            services.apply_daraja_result(
+                locked,
+                result_code=result_code,
+                result_desc=result_desc,
+                payload=payload,
             )
-            if txn is not None:
-                break
-            if attempt < CALLBACK_LOOKUP_ATTEMPTS - 1:
-                time.sleep(CALLBACK_LOOKUP_DELAY_SECONDS)
-
-        if txn is None:
-            logger.warning(
-                "Daraja callback for unknown CheckoutRequestID %s", checkout_id
-            )
-            return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
-
-        if txn.status == MpesaTransaction.Status.SUCCESS:
-            return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
-
-        txn.result_code = result_code
-        txn.result_desc = result_desc
-        txn.raw_callback_payload = payload
-
-        if result_code == 0:
-            items = stk_callback.get("CallbackMetadata", {}).get("Item", [])
-            meta = {item["Name"]: item.get("Value") for item in items}
-            receipt = meta.get("MpesaReceiptNumber")
-            if receipt and MpesaTransaction.objects.filter(
-                mpesa_receipt_number=receipt
-            ).exclude(pk=txn.pk).exists():
-                ## Another row already owns this receipt. Record the conflict
-                ## and fail this row: returning early here used to leave the
-                ## transaction PENDING forever.
-                logger.warning(
-                    "Duplicate M-Pesa receipt %s reported for %s", receipt, checkout_id
-                )
-                txn.status = MpesaTransaction.Status.FAILED
-                txn.result_desc = (
-                    f"Receipt {receipt} was already recorded on another transaction"
-                )
-                txn.save()
-                return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
-            txn.mpesa_receipt_number = receipt
-            txn.status = MpesaTransaction.Status.SUCCESS
-        else:
-            txn.status = MpesaTransaction.Status.FAILED
-        txn.save()
+    except MpesaTransaction.DoesNotExist:
+        logger.warning(
+            "Daraja callback raced a deleted transaction for %s", checkout_id
+        )
 
     return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})

@@ -355,6 +355,8 @@ class MpesaTransaction(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        ## Newest first — every listing shows the latest payments on top.
+        ordering = ["-created_at"]
         indexes = [
             ## Payment history and the pending-payment counter scope by both.
             models.Index(

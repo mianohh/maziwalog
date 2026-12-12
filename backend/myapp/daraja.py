@@ -2,6 +2,7 @@
 
 import base64
 import time
+from urllib.parse import quote
 
 import requests
 from django.conf import settings
@@ -26,7 +27,7 @@ class DarajaError(RuntimeError):
 
 class DarajaClient:
     def __init__(self, env=None, consumer_key=None, consumer_secret=None,
-                 shortcode=None, passkey=None, callback_url=None):
+                 shortcode=None, passkey=None, callback_url=None, callback_secret=None):
         self.env = (env or getattr(settings, "DARAJA_ENV", "production")).strip().lower()
         if self.env not in DARAJA_ENVS:
             raise DarajaError(
@@ -42,6 +43,9 @@ class DarajaClient:
         self.shortcode = shortcode or getattr(settings, "DARAJA_SHORTCODE", "")
         self.passkey = passkey or getattr(settings, "DARAJA_PASSKEY", "")
         self.callback_url = callback_url or getattr(settings, "DARAJA_CALLBACK_URL", "")
+        self.callback_secret = callback_secret or getattr(
+            settings, "DARAJA_CALLBACK_SECRET", ""
+        )
 
         missing = [
             name
@@ -51,6 +55,10 @@ class DarajaClient:
                 ("DARAJA_SHORTCODE", self.shortcode),
                 ("DARAJA_PASSKEY", self.passkey),
                 ("DARAJA_CALLBACK_URL", self.callback_url),
+                ## The webhook rejects unsigned posts, so pushing payments
+                ## without a secret would only produce payments that can
+                ## never be confirmed. Fail at initiation instead.
+                ("DARAJA_CALLBACK_SECRET", self.callback_secret),
             )
             if not value
         ]
@@ -108,6 +116,19 @@ class DarajaClient:
     def _headers(token: str) -> dict:
         return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
+    def _callback_with_secret(self) -> str:
+        """
+        Callback URL carrying the shared secret Safaricom must echo back.
+
+        Daraja does not let us set request headers on its webhook, so the
+        query string is the only channel; the endpoint verifies it with a
+        constant-time compare (see ``myapp.views._callback_secret_ok``).
+        """
+        if not self.callback_secret:
+            return self.callback_url
+        sep = "&" if "?" in self.callback_url else "?"
+        return f"{self.callback_url}{sep}secret={quote(self.callback_secret, safe='')}"
+
     def initiate_stk_push(self, phone: str, amount, account_ref: str, desc: str) -> dict:
         token = self.get_access_token()
         password, timestamp = self._generate_password(self.shortcode, self.passkey)
@@ -120,7 +141,7 @@ class DarajaClient:
             "PartyA": phone,
             "PartyB": self.shortcode,
             "PhoneNumber": phone,
-            "CallBackURL": self.callback_url,
+            "CallBackURL": self._callback_with_secret(),
             "AccountReference": account_ref[:12],   ## statement line limit
             "TransactionDesc": desc[:13],           ## PIN prompt line limit
         }

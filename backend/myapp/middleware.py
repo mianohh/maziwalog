@@ -4,13 +4,10 @@ Attaches ``request.cooler``, ``request.membership`` and ``request.role``.
 Every domain query filters on ``request.cooler``; cross-tenant lookups 404.
 """
 
-from django.http import JsonResponse
-
 from .models import Membership
 
 ANONYMOUS = "ANONYMOUS"
 STAFF = "STAFF"
-SESSION_KEY = "active_cooler_id"
 COOLER_HEADER = "HTTP_X_COOLER_ID"  ## Sent by the SPA.
 HEALTH_PATH = "/health/"
 
@@ -92,10 +89,10 @@ class ActiveCoolerMiddleware:
 
     @staticmethod
     def _requested_cooler(request):
-        """Cooler from the X-Cooler-ID header or the session key."""
+        """Cooler from the X-Cooler-ID header the SPA sends on every call."""
         from .models import Cooler
 
-        raw = request.META.get(COOLER_HEADER) or request.session.get(SESSION_KEY)
+        raw = request.META.get(COOLER_HEADER)
         if raw is None or raw == "":
             return None
         try:
@@ -103,11 +100,3 @@ class ActiveCoolerMiddleware:
         except (TypeError, ValueError):
             return None
         return Cooler.objects.filter(pk=cooler_id).first()
-
-    @staticmethod
-    def permission_denied(request, message=None):
-        """404 used for cross-tenant access attempts."""
-        return JsonResponse(
-            {"detail": message or "That record does not exist in this cooler workspace."},
-            status=404,
-        )

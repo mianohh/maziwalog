@@ -43,11 +43,6 @@ urlpatterns = [
     path("dashboard/", views.Dashboard.as_view(), name="api_dashboard"),
     ## Farmers
     path("farmers/", views.FarmerListCreate.as_view(), name="api_farmers"),
-    path(
-        "farmers/<str:member_no>/summary/",
-        views.FarmerSummary.as_view(),
-        name="api_farmer_summary",
-    ),
     ## Intake
     path("intake/", views.IntakeListCreate.as_view(), name="api_intake"),
     ## Store credit

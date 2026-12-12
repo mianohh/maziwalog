@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 
+from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
 from ..models import (
@@ -17,6 +18,14 @@ from ..models import (
     normalize_msisdn,
 )
 from .permissions import SELF_SERVE_ROLES
+
+
+def _check_password_pair(attrs) -> None:
+    """Signup and reset-confirm both confirm the pair the same way."""
+    if attrs["password"] != attrs["password_confirmation"]:
+        raise serializers.ValidationError(
+            {"password_confirmation": "Passwords do not match."}
+        )
 
 
 ## Identity (login / me / session-token / register / workspace-setup)
@@ -45,7 +54,6 @@ def identity_payload(user: User, token_key: str | None = None, request=None) -> 
     role = None
     if request is not None:
         cooler = getattr(request, "cooler", None)
-        membership = getattr(request, "membership", None)
         active_cooler_id = cooler.id if cooler else None
         role = getattr(request, "role", None)
         if role == "ANONYMOUS":
@@ -356,7 +364,9 @@ class RegisterSerializer(serializers.Serializer):
     account_type = serializers.ChoiceField(choices=SELF_SERVE_ROLES)
     cooler_id = serializers.IntegerField()
     phone_number = serializers.CharField(max_length=15, required=False, allow_blank=True)
-    password = serializers.CharField(write_only=True, min_length=8)
+    password = serializers.CharField(
+        write_only=True, min_length=8, validators=[validate_password]
+    )
     password_confirmation = serializers.CharField(write_only=True, min_length=8)
 
     def validate_email(self, value):
@@ -366,10 +376,7 @@ class RegisterSerializer(serializers.Serializer):
         return email
 
     def validate(self, attrs):
-        if attrs["password"] != attrs["password_confirmation"]:
-            raise serializers.ValidationError(
-                {"password_confirmation": "Passwords do not match."}
-            )
+        _check_password_pair(attrs)
         if attrs["account_type"] == Membership.Role.FARMER and not attrs.get("phone_number"):
             raise serializers.ValidationError(
                 {"phone_number": "A phone number is required for farmers."}
@@ -413,6 +420,12 @@ class CoolerAdminCreateSerializer(serializers.Serializer):
     def validate_email(self, value):
         return value.strip().lower()
 
+    def validate_password(self, value):
+        ## Optional (only set for fresh accounts), but never weak.
+        if value:
+            validate_password(value)
+        return value
+
     def validate_cooler_id(self, value):
         if not Cooler.objects.filter(pk=value).exists():
             raise serializers.ValidationError("No cooler uses that id.")
@@ -420,12 +433,11 @@ class CoolerAdminCreateSerializer(serializers.Serializer):
 
 
 class PasswordResetConfirmSerializer(serializers.Serializer):
-    password = serializers.CharField(write_only=True, min_length=8)
+    password = serializers.CharField(
+        write_only=True, min_length=8, validators=[validate_password]
+    )
     password_confirmation = serializers.CharField(write_only=True, min_length=8)
 
     def validate(self, attrs):
-        if attrs["password"] != attrs["password_confirmation"]:
-            raise serializers.ValidationError(
-                {"password_confirmation": "Passwords do not match."}
-            )
+        _check_password_pair(attrs)
         return attrs
