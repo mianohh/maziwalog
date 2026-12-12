@@ -43,7 +43,10 @@ services:
       - key: TIDB_SSL_CA_CERT
         sync: false
       - key: ALLOWED_HOSTS
-        value: maziwalog.tech,www.maziwalog.tech,maziwalog.onrender.com
+        ## `.onrender.com` matches the service domain plus Render's
+        ## per-instance health-check host (maziwalog-<hash>.onrender.com),
+        ## whose hash changes on every deploy.
+        value: maziwalog.tech,www.maziwalog.tech,.onrender.com
       - key: FRONTEND_ORIGIN
         value: https://maziwalog.tech
       - key: SITE_ID
