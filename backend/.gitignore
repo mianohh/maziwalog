@@ -8,4 +8,5 @@ __pycache__/
 venv/
 db.sqlite3
 staticfiles/
+spa/
 .playwright-cli/

@@ -1,6 +1,6 @@
 """Service views: health, the built SPA, and the M-Pesa webhook.
 
-One origin serves everything in production: the React build (``frontend/dist``),
+One origin serves everything in production: the React build (``backend/spa``),
 the REST API (``/api/v1/``), Django admin, Google OAuth (allauth), and the
 Daraja callback. See ``spa`` below and the catch-all in ``maziwalog/urls.py``.
 """
@@ -26,7 +26,9 @@ from .models import MpesaTransaction
 logger = logging.getLogger(__name__)
 
 ## The Vite build served by this service (render.yaml builds it into place).
-SPA_DIST = Path(settings.BASE_DIR).parent / "frontend" / "dist"
+## Inside backend/ on purpose: Render uploads only the rootDir subtree to the
+## runtime instance, so a build outside backend/ would never arrive.
+SPA_DIST = Path(settings.BASE_DIR) / "spa"
 
 ## A callback can beat our own UPDATE of the CheckoutRequestID by a few
 ## hundred milliseconds; re-read briefly rather than ACKing a payment we

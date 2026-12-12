@@ -1,6 +1,6 @@
 ## Render blueprint: one web service serves everything on maziwalog.tech —
 ## the Django API, the M-Pesa callback, admin, OAuth, and the built React SPA
-## (frontend/dist, built by buildCommand and served by myapp.views.spa).
+## (backend/spa, built by buildCommand and served by myapp.views.spa).
 ## Every CORS/CSRF/ALLOWED_HOSTS entry below is derived from that origin,
 ## so renaming the domain means updating them together.
 
@@ -11,12 +11,13 @@ services:
     rootDir: backend
     region: singapore
     plan: starter
-    ## The SPA is built first so myapp.views.spa can serve frontend/dist.
+    ## The SPA is built first so myapp.views.spa can serve backend/spa
+    ## (inside the rootDir — Render uploads only that subtree to runtime).
     ## createcachetable is idempotent and provisions the shared (per-worker)
     ## cache table used by settings.CACHES. The test -f guard fails the build
     ## (keeping the last healthy deploy) if vite did not actually produce
-    ## dist — otherwise the service would boot straight into spa()'s 503.
-    buildCommand: npm --prefix ../frontend ci && npm --prefix ../frontend run build && test -f ../frontend/dist/index.html && pip install -r requirements.txt && python manage.py check --deploy && python manage.py createcachetable && python manage.py collectstatic --no-input
+    ## spa/ — otherwise the service would boot straight into spa()'s 503.
+    buildCommand: npm --prefix ../frontend ci && npm --prefix ../frontend run build && test -f spa/index.html && pip install -r requirements.txt && python manage.py check --deploy && python manage.py createcachetable && python manage.py collectstatic --no-input
     preDeployCommand: python manage.py migrate --noinput
     startCommand: gunicorn maziwalog.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 60 --access-logfile - --error-logfile -
     healthCheckPath: /health/
