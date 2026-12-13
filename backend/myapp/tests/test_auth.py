@@ -1,6 +1,10 @@
 """Auth endpoints: register, login, identity, password reset."""
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
+from django.core import mail
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 
 from ..models import Membership
@@ -110,6 +114,29 @@ class AuthTests(ApiTestCase):
         self.assertEqual(known.status_code, status.HTTP_200_OK)
         self.assertEqual(unknown.status_code, status.HTTP_200_OK)
         self.assertEqual(known.data, unknown.data)
+
+    def test_password_reset_confirm_notifies_by_email(self):
+        uid = urlsafe_base64_encode(force_bytes(self.manager.pk))
+        token = default_token_generator.make_token(self.manager)
+        response = self.anon().post(
+            f"/api/v1/auth/password-reset/confirm/{uid}/{token}/",
+            {
+                "password": "fresh-passphrase-7",
+                "password_confirmation": "fresh-passphrase-7",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("password was changed", mail.outbox[0].subject)
+        self.assertIn(self.manager.email, mail.outbox[0].to)
+        ## The new password actually works.
+        login = self.client.post(
+            "/api/v1/auth/token/",
+            {"email": self.manager.email, "password": "fresh-passphrase-7"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, status.HTTP_200_OK)
 
     def test_logout_revokes_token(self):
         client = self.client_for(self.manager)

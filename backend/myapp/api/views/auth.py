@@ -258,6 +258,17 @@ class PasswordResetConfirm(APIView):
         ## Resetting a password revokes every token, so an attacker holding an
         ## old one is evicted too.
         Token.objects.filter(user=user).delete()
+        ## Confirm the change to the account owner, so a reset they did not
+        ## request cannot go unnoticed.
+        send_mail(
+            "Your MaziwaLog password was changed",
+            "Your password was changed successfully. If this was you, you can "
+            "ignore this email. If not, reset your password again from the "
+            "sign-in page and secure your account.",
+            settings.DEFAULT_FROM_EMAIL,
+            [user.email],
+            fail_silently=True,
+        )
         return Response({"detail": "Password updated. You can sign in now."})
 
 
