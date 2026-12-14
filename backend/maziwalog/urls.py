@@ -1,9 +1,18 @@
 from django.contrib import admin
 from django.urls import include, path, re_path
+from django.views.generic import RedirectView
 
 from myapp import views
 
 urlpatterns = [
+    ## /admin without the trailing slash used to fall through to the SPA
+    ## below (the SPA fallback only excludes "admin/"), which dropped the
+    ## visitor on the marketing landing page. Send it to the real admin.
+    path(
+        "admin",
+        RedirectView.as_view(url="/admin/", permanent=False, query_string=True),
+        name="admin-redirect",
+    ),
     path("admin/", admin.site.urls),
     path("accounts/", include("allauth.urls")),
     path("api/v1/", include("myapp.api.urls")),
