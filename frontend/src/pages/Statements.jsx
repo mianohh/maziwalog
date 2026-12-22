@@ -95,7 +95,10 @@ export default function Statements() {
                   <td><b>{statement.farmer_name}</b><small>{statement.member_number}</small></td>
                   <td className="number">{formatLitres(statement.total_accepted_litres)}</td>
                   <td className="number">{formatKES(statement.gross_earnings_kes)}</td>
-                  <td className="number">{formatKES(statement.store_credit_deducted_kes)}</td>
+                  <td className="number">
+                    {formatKES(statement.store_credit_deducted_kes)}
+                    {Number(statement.carried_forward_kes) !== 0 && <small>{formatKES(statement.carried_forward_kes)} brought forward</small>}
+                  </td>
                   <td className="number amount-cell">{formatKES(statement.net_payout_kes)}</td>
                   <td className="statement-status">
                     <StatusPill value={statement.payout_status} />

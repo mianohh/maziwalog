@@ -49,7 +49,7 @@ class ObtainToken(APIView):
 
 
 class CurrentUser(APIView):
-    """GET /api/v1/auth/me/ — identity for the bearer token."""
+    """GET /api/v1/auth/me/ - identity for the bearer token."""
 
     permission_classes = [IsAuthenticated]
 
@@ -78,7 +78,7 @@ class SessionToken(APIView):
 
 
 class RegistrationOptions(APIView):
-    """GET /api/v1/auth/registration-options/ — coolers open for signup."""
+    """GET /api/v1/auth/registration-options/ - coolers open for signup."""
 
     authentication_classes = []
     permission_classes = []
@@ -96,7 +96,7 @@ class RegistrationOptions(APIView):
 
 
 class Register(APIView):
-    """POST /api/v1/auth/register/ — create account + membership."""
+    """POST /api/v1/auth/register/ - create account + membership."""
 
     authentication_classes = []
     permission_classes = []
@@ -140,7 +140,7 @@ class Register(APIView):
 
 
 class WorkspaceSetup(APIView):
-    """POST /api/v1/auth/workspace-setup/ — join a cooler (post Google signup)."""
+    """POST /api/v1/auth/workspace-setup/ - join a cooler (post Google signup)."""
 
     permission_classes = [IsAuthenticated]
 
@@ -166,7 +166,7 @@ class WorkspaceSetup(APIView):
 
 
 class ApproveClerk(APIView):
-    """POST /api/v1/auth/approve-clerk/ {email} — manager grants CLERK role."""
+    """POST /api/v1/auth/approve-clerk/ {email} - manager grants CLERK role."""
 
     permission_classes = [HasRole]
     allowed_roles = MANAGER_LEVEL
@@ -191,6 +191,24 @@ class ApproveClerk(APIView):
                 {"email": ["That account is not a member of this cooperative."]},
                 status=status.HTTP_404_NOT_FOUND,
             )
+        if membership.role == Membership.Role.CLERK:
+            return Response(
+                {"detail": f"{user.email} already records intakes for this workspace."}
+            )
+        if membership.role != Membership.Role.FARMER:
+            ## Promotion only ever goes farmer -> clerk. Without this guard a
+            ## single manager account could rewrite a COOLER_ADMIN or MANAGER
+            ## down to clerk, stripping the cooperative of its own
+            ## administration in one request.
+            return Response(
+                {
+                    "email": [
+                        f"{user.email} holds the {membership.get_role_display()} role; "
+                        "only farmers can be promoted to clerk."
+                    ]
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         membership.role = Membership.Role.CLERK
         membership.save(update_fields=["role"])
         return Response(
@@ -199,7 +217,7 @@ class ApproveClerk(APIView):
 
 
 class PasswordReset(APIView):
-    """POST /api/v1/auth/password-reset/ {email} — always 200 (no enumeration)."""
+    """POST /api/v1/auth/password-reset/ {email} - always 200 (no enumeration)."""
 
     authentication_classes = []
     permission_classes = []
@@ -273,10 +291,16 @@ class PasswordResetConfirm(APIView):
 
 
 class Logout(APIView):
-    """POST /api/v1/auth/logout/ — revoke the presented API token."""
+    """POST /api/v1/auth/logout/ - revoke the presented API token."""
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
         Token.objects.filter(user=request.user).delete()
+        ## Flush the Django session as well. The SPA restores identity by
+        ## exchanging a *live session cookie* for a fresh token
+        ## (``/auth/session-token/``), so deleting only the token would sign
+        ## the user straight back in on the next page load - on a shared
+        ## collection-yard phone that is a real privacy failure.
+        request.session.flush()
         return Response(status=status.HTTP_204_NO_CONTENT)

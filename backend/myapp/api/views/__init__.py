@@ -17,7 +17,7 @@ Auth
     POST   /api/v1/auth/password-reset/confirm/…/   Confirm new password
     POST   /api/v1/auth/logout/                     Revoke API token
 
-Superuser only (a genuine is_superuser — staff does not qualify)
+Superuser only (a genuine is_superuser - staff does not qualify)
     GET    /api/v1/admin/cooler-admins/             Every cooler super admin
     POST   /api/v1/admin/cooler-admins/             Grant COOLER_ADMIN in one cooler
     DELETE /api/v1/admin/cooler-admins/<id>/        Revoke the grant
@@ -59,6 +59,7 @@ __all__ = [
     "ApproveClerk",
     "CoolerAdminDetail",
     "CoolerAdminList",
+    "CoolerRates",
     "CurrentUser",
     "Dashboard",
     "FarmerListCreate",
@@ -73,12 +74,11 @@ __all__ = [
     "Register",
     "RegistrationOptions",
     "SessionToken",
-    "StkPush",
     "StatementDetail",
     "StatementListCreate",
     "StatementMarkPaid",
     "StatementPdf",
+    "StkPush",
     "StoreCreditListCreate",
-    "CoolerRates",
     "WorkspaceSetup",
 ]

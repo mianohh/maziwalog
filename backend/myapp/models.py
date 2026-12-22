@@ -8,11 +8,14 @@ eliminate floating-point rounding drift during monthly co-op reconciliations.
 from decimal import Decimal
 
 from django.conf import settings
-from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
+from django.contrib.auth.models import (
+    AbstractBaseUser,
+    BaseUserManager,
+    PermissionsMixin,
+)
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
-
 
 ## Custom user & cooler role membership
 
@@ -119,6 +122,15 @@ class DailyMilkRate(models.Model):
     class Meta:
         unique_together = ("cooler", "effective_date")
         ordering = ["-effective_date"]
+        ## A zero or negative rate silently zeroes out every payout, and a
+        ## negative one invents debt. The API rejects them too; this is the
+        ## backstop for a direct row write.
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(rate_per_litre_kes__gt=0),
+                name="rate_per_litre_positive",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.cooler.name} @ KES {self.rate_per_litre_kes}/L from {self.effective_date}"
@@ -206,6 +218,18 @@ class MilkIntake(models.Model):
             ## cooler + date is what every dashboard load filters on.
             models.Index(fields=["cooler", "collection_date"], name="intake_cooler_date"),
         ]
+        ## model.clean() already refuses these; the constraint keeps a direct
+        ## INSERT or a bulk update from minting negative milk.
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(accepted_litres__gte=0),
+                name="accepted_litres_non_negative",
+            ),
+            models.CheckConstraint(
+                check=models.Q(rejected_litres__gte=0),
+                name="rejected_litres_non_negative",
+            ),
+        ]
 
     def __str__(self):
         return (
@@ -250,6 +274,14 @@ class StoreCreditTransaction(models.Model):
                 fields=["cooler", "transaction_date"], name="credit_cooler_date"
             ),
         ]
+        ## Credit is the debt this whole ledger is built on: a negative row
+        ## would quietly repay someone else's balance.
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(total_amount_kes__gte=0),
+                name="credit_amount_non_negative",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.farmer.member_number}: {self.item_name} KES {self.total_amount_kes}"
@@ -282,6 +314,13 @@ class MonthlyStatement(models.Model):
     gross_earnings_kes = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
+    ## Store credit still owed when this month opened: credit issued in
+    ## earlier months, minus M-Pesa repayments, minus what earlier
+    ## statements withheld. May be negative, meaning the farmer had repaid
+    ## more than they owed and the surplus offsets future credit.
+    carried_forward_kes = models.DecimalField(
+        max_digits=12, decimal_places=2, default=Decimal("0.00")
+    )
     store_credit_deducted_kes = models.DecimalField(
         max_digits=12, decimal_places=2, default=Decimal("0.00")
     )
@@ -303,6 +342,24 @@ class MonthlyStatement(models.Model):
             ## The unique key starts at farmer, so it cannot serve this lookup.
             models.Index(
                 fields=["cooler", "year", "month"], name="stmt_cooler_year_month"
+            ),
+        ]
+        ## net_payout_kes is deliberately not constrained: it is derived as
+        ## gross minus a deduction that is itself capped at the gross, so it
+        ## stays non-negative by construction, but a check on it would only
+        ## start failing on rows written before that rule existed.
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(total_accepted_litres__gte=0),
+                name="statement_litres_non_negative",
+            ),
+            models.CheckConstraint(
+                check=models.Q(gross_earnings_kes__gte=0),
+                name="statement_gross_non_negative",
+            ),
+            models.CheckConstraint(
+                check=models.Q(store_credit_deducted_kes__gte=0),
+                name="statement_credit_non_negative",
             ),
         ]
 
@@ -355,12 +412,18 @@ class MpesaTransaction(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ## Newest first — every listing shows the latest payments on top.
+        ## Newest first - every listing shows the latest payments on top.
         ordering = ["-created_at"]
         indexes = [
             ## Payment history and the pending-payment counter scope by both.
             models.Index(
                 fields=["cooler", "status", "created_at"], name="mpesa_cooler_status"
+            ),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                check=models.Q(amount_kes__gt=0),
+                name="mpesa_amount_positive",
             ),
         ]
 
@@ -378,9 +441,7 @@ def normalize_msisdn(raw: str) -> str:
     digits = "".join(ch for ch in str(raw) if ch.isdigit())
     if digits.startswith("0") and len(digits) == 10:
         digits = "254" + digits[1:]
-    elif digits.startswith("7") and len(digits) == 9:
-        digits = "254" + digits
-    elif digits.startswith("1") and len(digits) == 9:
+    elif (digits.startswith("7") and len(digits) == 9) or (digits.startswith("1") and len(digits) == 9):
         digits = "254" + digits
     elif digits.startswith("254") and len(digits) == 12:
         pass

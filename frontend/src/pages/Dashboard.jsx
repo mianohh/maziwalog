@@ -51,7 +51,7 @@ export default function Dashboard() {
                           <td><span className="session-tag">{row.session.toLowerCase()}</span></td>
                           <td className="number">{formatLitres(row.accepted_litres)}</td>
                           <td className="number">{formatLitres(row.rejected_litres)}</td>
-                          <td>{row.recorded_by || "—"}</td>
+                          <td>{row.recorded_by || "-"}</td>
                         </tr>
                       ))}
                     </tbody>

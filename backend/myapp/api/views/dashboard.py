@@ -9,15 +9,19 @@ from rest_framework.views import APIView
 
 from ... import services
 from ...models import MilkIntake
-from ..permissions import IsCoolerMember
+from ..permissions import MANAGER_CLERK, HasRole
 from ..serializers import MilkIntakeSerializer
 from .base import _require_cooler
 
 
 class Dashboard(APIView):
-    """GET /api/v1/dashboard/ — manager home stats + today's sheet."""
+    """GET /api/v1/dashboard/ - manager home stats + today's sheet."""
 
-    permission_classes = [IsCoolerMember]
+    ## Staff-only: the payload is a full-cooler roll-up plus every farmer's
+    ## recent deliveries. ``IsCoolerMember`` would have handed it to FARMER
+    ## seats, which the SPA routes to the portal instead.
+    permission_classes = [HasRole]
+    allowed_roles = MANAGER_CLERK
 
     def get(self, request):
         cooler = _require_cooler(request)
@@ -29,7 +33,12 @@ class Dashboard(APIView):
             )["total"]
             or Decimal("0.00")
         )
-        recent = MilkIntake.objects.filter(cooler=cooler).select_related("farmer")[:12]
+        ## `recorded_by` is a StringRelatedField on the serializer: without the
+        ## join this costs one extra query for each of the 12 rows.
+        recent = (
+            MilkIntake.objects.filter(cooler=cooler)
+            .select_related("farmer", "recorded_by")[:12]
+        )
         return Response(
             {
                 "today": today.isoformat(),

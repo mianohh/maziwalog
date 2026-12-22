@@ -91,7 +91,7 @@ export function TableSkeleton({ rows = 6, columns = 4, label = "Loading recordsâ
  * A failed load or action.
  *
  * ## ``actionLabel`` matters: pages that only clear a local error say
- * ## "Dismiss", pages that re-fetch say "Try again" â€” a button that claims
+ * ## "Dismiss", pages that re-fetch say "Try again" - a button that claims
  * ## to retry but only hides the message is a lie.
  */
 export function ErrorState({ error, onRetry, actionLabel = "Try again" }) {

@@ -1,0 +1,13 @@
+# MaziwaLog - crawler policy.
+#
+# The product UI lives behind a login, so there is nothing to index beyond the
+# marketing landing page and the sign-in screens. Everything under /app/ is
+# client-routed and requires an account.
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /admin/
+Disallow: /api/
+Disallow: /accounts/
+
+Sitemap: https://maziwalog.tech/sitemap.xml
