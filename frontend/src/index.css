@@ -1,4 +1,4 @@
-/* ## MaziwaLog — themed with the Next.js Developer Portfolio Starter palette.
+/* ## MaziwaLog - themed with the Next.js Developer Portfolio Starter palette.
    Starter primitives that survive (mono stack, background ramp, motion) live
    here; MaziwaLog's semantic token names are kept so App.css needs no class
    changes. Light-only: the reference project's exact palette, no dark mode. */
@@ -12,21 +12,22 @@
   --background-start-rgb: 214, 219, 220;
   --background-end-rgb: 255, 255, 255;
 
-  /* ## Accent — the starter's blue ramp */
-  --ml-jade:    #0885ff;  /* links, focus, accents */
-  --ml-emerald: #0071ff;  /* primary brand */
+  /* ## Accent - the starter's blue ramp, deepened until white button copy
+     and blue link text both clear 4.5:1 (WCAG AA). */
+  --ml-jade:    #0071e0;  /* links, focus, accents */
+  --ml-emerald: #006cf5;  /* primary brand */
   --ml-sage:    #54d6ff;  /* accents on dark surfaces */
   --ml-pine:    #0a0a0a;  /* dark surface */
   --ml-pine-deep: #000000;
 
-  /* ## Status — accessible container / border / text triads. The info ramp
+  /* ## Status - accessible container / border / text triads. The info ramp
      survives as text-only: --ml-info-fg backs .tone-blue. */
   --ml-ok-bg:    #EFF6FF; --ml-ok-fg:   #0055B3; --ml-ok-bd:   #BFDBFE;
   --ml-warn-bg:  #FFF7E6; --ml-warn-fg: #B45309; --ml-warn-bd: #FDE68A;
   --ml-err-bg:   #FEF2F2; --ml-err-fg:  #B91C1C; --ml-err-bd:  #FCA5A5;
   --ml-info-fg:  #1D4ED8;
 
-  /* ## Neutral scale — replaces the starter's tile/callout greys */
+  /* ## Neutral scale - replaces the starter's tile/callout greys */
   --cream-50:    #FFFFFF;
   --cream-100:   #FAFAFA;
   --cream-150:   #F7F7F7;
@@ -38,12 +39,16 @@
 
   --border:      #E5E5E5;
   --border-mid:  #D4D4D4;
+  /* Boundaries that *identify* a control (inputs, selects, outline buttons)
+     rather than decorate a panel: WCAG 1.4.11 wants 3:1 against the surface,
+     which --border/#E5E5E5 does not reach. Cards keep the hairline look. */
+  --border-control: #8C8C8C;
 
   --ink:         #171717;
   --ink-muted:   #262626;
   --ink-subtle:  #525252;
-  --ink-faint:   #A3A3A3;
-  --ink-300:     #B3B3B3;
+  --ink-faint:   #6B6B6B;
+  --ink-300:     #6E6E6E;
 
   /* ## Neutral surface tiers (the starter's flat, hairline-bordered look) */
   --surface-strong: #FFFFFF;   /* opaque fill for hover states */
@@ -59,7 +64,7 @@
   --display: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono:    var(--font-mono);
 
-  /* ## Type scale — font-size / line-height pairs. */
+  /* ## Type scale - font-size / line-height pairs. */
   --t-headline-lg:     24px;  --t-headline-lg-lh:    30px;
   --t-headline-md:     19px;  --t-headline-md-lh:    24px;
   --t-title-lg:        15px;  --t-title-lg-lh:       20px;
@@ -68,14 +73,14 @@
   --t-label-sm:        11px;  --t-label-sm-lh:       14px;
   --t-mono-lg:         21px;  --t-mono-lg-lh:        26px;
 
-  /* ## Radii — nested scale, inner controls sit inside outer panels */
+  /* ## Radii - nested scale, inner controls sit inside outer panels */
   --r-sm:   6px;
   --r-md:   8px;
   --r-lg:   12px;
   --r-xl:   16px;
   --r-full: 9999px;
 
-  /* ## Spacing rhythm — 4px micro-step, 8px base */
+  /* ## Spacing rhythm - 4px micro-step, 8px base */
   --gutter-xs:  4px;
   --gutter-md:  12px;
   --gutter-lg:  16px;
@@ -108,11 +113,14 @@
   --glass-border: rgba(0, 0, 0, 0.08);
   --glass-blur:   blur(18px) saturate(1.4);
 
-  /* ## Motion — the starter's 200ms ease */
+  /* ## Motion - the starter's 200ms ease */
   --ease:          200ms ease;
   --ease-out:      200ms ease;
   --ease-spring:   240ms cubic-bezier(0.34, 1.56, 0.64, 1);
-  --ease-surface:  220ms cubic-bezier(0.4, 0, 0.2, 1);
+  /* Kept as its own token so transitions that need the *duration* alone (the
+     drawer's delayed `visibility`) can reuse it instead of hard-coding 220ms. */
+  --surface-duration: 220ms;
+  --ease-surface:  var(--surface-duration) cubic-bezier(0.4, 0, 0.2, 1);
   --shimmer:       1400ms ease-in-out;
 }
 
@@ -126,7 +134,7 @@ html {
   scrollbar-width: thin;
 }
 
-/* ## The page background — the reference project's exact gradient */
+/* ## The page background - the reference project's exact gradient */
 body {
   min-width: 320px;
   min-height: 100vh;

@@ -9,20 +9,28 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ...models import Farmer, StoreCreditTransaction
-from ..permissions import MANAGER_CLERK, IsWriteRole
+from ..permissions import MANAGER_CLERK, HasRole
 from ..serializers import StoreCreditCreateSerializer, StoreCreditSerializer
 from .base import _require_cooler
 
 
 class StoreCreditListCreate(APIView):
-    """GET/POST /api/v1/store-credit/ — agrovet credit ledger."""
+    """GET/POST /api/v1/store-credit/ - agrovet credit ledger."""
 
-    permission_classes = [IsWriteRole]
+    ## Not ``IsWriteRole``: the SAFE_METHODS bypass would expose every
+    ## farmer's agrovet debt to every farmer. Staff-only, like the screen.
+    permission_classes = [HasRole]
     allowed_roles = MANAGER_CLERK
 
     def get(self, request):
         cooler = _require_cooler(request)
-        qs = StoreCreditTransaction.objects.filter(cooler=cooler).select_related("farmer")[:200]
+        ## `recorded_by` renders as a related string in the serializer, so it
+        ## must be joined here or the list costs one extra query per row.
+        qs = (
+            StoreCreditTransaction.objects.filter(cooler=cooler)
+            .select_related("farmer", "recorded_by")
+            .order_by("-transaction_date", "-id")[:200]
+        )
         txns = StoreCreditSerializer(qs, many=True).data
         total = sum((Decimal(str(row["total_amount_kes"])) for row in txns), Decimal("0.00"))
         return Response({"total_kes": str(total), "transactions": txns})

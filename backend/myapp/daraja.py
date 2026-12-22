@@ -109,7 +109,7 @@ class DarajaClient:
     def _generate_password(shortcode: str, passkey: str):
         ## Daraja checks the timestamp in EAT; a UTC one is rejected.
         timestamp = timezone.localtime().strftime("%Y%m%d%H%M%S")
-        raw = f"{shortcode}{passkey}{timestamp}".encode("utf-8")
+        raw = f"{shortcode}{passkey}{timestamp}".encode()
         return base64.b64encode(raw).decode("utf-8"), timestamp
 
     @staticmethod

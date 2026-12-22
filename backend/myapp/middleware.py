@@ -31,7 +31,7 @@ class ActiveCoolerMiddleware:
 
         user = getattr(request, "user", None)
         if user is None or not user.is_authenticated:
-            ## DRF tokens are not sessions, so resolve the caller here —
+            ## DRF tokens are not sessions, so resolve the caller here:
             ## otherwise every REST endpoint would answer 403.
             user = self._token_user(request)
         if user is None or not user.is_authenticated:

@@ -1,0 +1,142 @@
+# CI for MaziwaLog.
+#
+# Two jobs mirror what render.yaml does on every deploy, so a red build here
+# means the deploy would have shipped broken code:
+#   * backend - Django checks + the full test suite against a real MySQL
+#   * frontend - oxlint, the Vitest suite, and a production Vite build
+#
+# The backend job runs with `--settings=maziwalog.settings_test`, which keeps
+# DEBUG=false (so security-sensitive settings stay on) but disables
+# SECURE_SSL_REDIRECT (the test client speaks plain HTTP) and swaps in the
+# fast password hasher. See backend/maziwalog/settings_test.py.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (Django)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: maziwalog_ci
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    env:
+      ## false on purpose: Django forces DEBUG off during the test run
+      ## regardless, and `check --deploy` only evaluates the production
+      ## security settings (HSTS, secure cookies, SSL redirect) when DEBUG is
+      ## false - leaving it true would make that step a no-op.
+      DEBUG: "false"
+      SECRET_KEY: ci-only-not-a-production-secret-key-0123456789abcdef
+      ALLOWED_HOSTS: 127.0.0.1,localhost,testserver
+      TIDB_HOST: 127.0.0.1
+      TIDB_PORT: "3306"
+      TIDB_NAME: maziwalog_ci
+      TIDB_USER: root
+      TIDB_PASSWORD: root
+      ## The CI MySQL is plain HTTP; production TiDB always uses TLS.
+      DB_SSL: "false"
+      CACHE_BACKEND: django.core.cache.backends.locmem.LocMemCache
+      EMAIL_BACKEND: django.core.mail.backends.locmem.EmailBackend
+      FRONTEND_ORIGIN: http://localhost:5173
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements-dev.txt
+
+      - name: Lint
+        working-directory: backend
+        run: ruff check .
+
+      - name: Verify dependencies resolve cleanly
+        working-directory: backend
+        run: pip check
+
+      - name: Django system checks (deploy settings)
+        working-directory: backend
+        run: python manage.py check --deploy
+
+      - name: Validate migrations
+        working-directory: backend
+        run: |
+          python manage.py makemigrations --check --dry-run
+          python manage.py migrate --noinput
+
+      - name: Run test suite
+        working-directory: backend
+        run: python manage.py test myapp --settings=maziwalog.settings_test --verbosity=2
+
+  frontend:
+    name: Frontend (React)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Unit tests
+        working-directory: frontend
+        run: npm run test:ci
+
+      - name: Production build
+        working-directory: frontend
+        run: npm run build
+
+      - name: Verify the build landed where Django serves it
+        ## sw.js too: without it the offline shell silently disappears from
+        ## the deploy while index.html still looks healthy.
+        run: |
+          test -f backend/spa/index.html
+          test -f backend/spa/sw.js

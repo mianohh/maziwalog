@@ -17,7 +17,7 @@ urlpatterns = [
     path("accounts/", include("allauth.urls")),
     path("api/v1/", include("myapp.api.urls")),
     path("", include("myapp.urls")),
-    ## SPA fallback — registered LAST on purpose. Everything the API, admin,
+    ## SPA fallback - registered LAST on purpose. Everything the API, admin,
     ## allauth, health and the M-Pesa webhook didn't claim is a client-side
     ## route: serve index.html so a refresh on /app/… never 404s. API-shaped
     ## prefixes are excluded so a typo'd endpoint still 404s instead of

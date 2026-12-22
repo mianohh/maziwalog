@@ -17,8 +17,8 @@ class CoolerAdminList(APIView):
     GET  /api/v1/admin/cooler-admins/      All cooler super admins (cross-cooler).
     POST /api/v1/admin/cooler-admins/      Grant COOLER_ADMIN in exactly one cooler.
 
-    Restricted to a genuine Django superuser — ``is_staff`` is not enough —
-    so a cooler super admin can never mint another one, nor reach a second
+    Restricted to a genuine Django superuser: ``is_staff`` is not enough, so
+    a cooler super admin can never mint another one, nor reach a second
     cooler through this endpoint.
     """
 
@@ -109,7 +109,7 @@ class CoolerAdminList(APIView):
 
 
 class CoolerAdminDetail(APIView):
-    """DELETE /api/v1/admin/cooler-admins/<id>/ — revoke (deactivate) the grant."""
+    """DELETE /api/v1/admin/cooler-admins/<id>/ - revoke (deactivate) the grant."""
 
     permission_classes = [IsAuthenticated, IsSuperUser]
 

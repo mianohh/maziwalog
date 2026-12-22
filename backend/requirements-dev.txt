@@ -1,0 +1,14 @@
+# Development-only tools. Production installs come from requirements.txt,
+# which render.yaml's buildCommand uses - keep this file out of it.
+#
+#   make install-backend
+#
+-r requirements.txt
+
+# Lint (config lives in pyproject.toml).
+ruff==0.17.8
+
+# Coverage for the Django suite:
+#   coverage run manage.py test myapp --settings=maziwalog.settings_test
+#   coverage report
+coverage==7.18.0

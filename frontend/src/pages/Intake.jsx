@@ -133,7 +133,7 @@ export default function Intake() {
                       <td><span className="session-tag">{row.session.toLowerCase()}</span></td>
                       <td className="number">{formatLitres(row.accepted_litres)}</td>
                       <td className="number">{formatLitres(row.rejected_litres)}</td>
-                      <td>{row.recorded_by || "—"}</td>
+                      <td>{row.recorded_by || "-"}</td>
                       <td><button className="button button-outline button-small" onClick={() => setReceipt({ record: row, reprint: true })}>Print</button></td>
                     </tr>
                   ))}</tbody>

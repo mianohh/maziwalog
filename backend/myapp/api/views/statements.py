@@ -14,18 +14,30 @@ from ... import services
 from ...models import MonthlyStatement
 from ...pdf import render_statement_pdf
 from ..permissions import MANAGER_LEVEL, HasRole
-from ..serializers import CoolerSerializer, StatementDetailSerializer, StatementListSerializer
+from ..serializers import (
+    CoolerSerializer,
+    StatementDetailSerializer,
+    StatementListSerializer,
+)
 from .base import _require_cooler
+
+## A sane window for statement queries: month must be 1-12 and the year must
+## fall inside this range. Without it `month=13`/`month=0` sails past the
+## int() cast and blows up later in ``month_bounds``/``__month=13`` as an
+## uncaught ValidationError - a 500 instead of a 400.
+YEAR_MIN, YEAR_MAX = 2000, 2100
 
 
 def _parse_year_month(raw_year, raw_month, today):
-    """Query/body year+month as ints, or None when they are not valid."""
+    """Query/body year+month as ints, or None when they are not in range."""
     try:
-        return int(raw_year if raw_year is not None else today.year), int(
-            raw_month if raw_month is not None else today.month
-        )
+        year = int(raw_year if raw_year is not None else today.year)
+        month = int(raw_month if raw_month is not None else today.month)
     except (TypeError, ValueError):
         return None
+    if not (YEAR_MIN <= year <= YEAR_MAX and 1 <= month <= 12):
+        return None
+    return year, month
 
 
 def _statement_rows(cooler, year: int, month: int) -> list:
@@ -119,7 +131,7 @@ class StatementListCreate(APIView):
 
 
 class StatementDetail(APIView):
-    """GET /api/v1/statements/<id>/detail/ — print preview payload."""
+    """GET /api/v1/statements/<id>/detail/ - print preview payload."""
 
     permission_classes = [HasRole]
     allowed_roles = MANAGER_LEVEL
@@ -167,7 +179,7 @@ class StatementMarkPaid(APIView):
 
 
 class StatementPdf(APIView):
-    """GET /api/v1/statements/<id>/pdf/ — downloadable PDF."""
+    """GET /api/v1/statements/<id>/pdf/ - downloadable PDF."""
 
     permission_classes = [HasRole]
     allowed_roles = MANAGER_LEVEL
