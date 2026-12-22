@@ -1,0 +1,49 @@
+{
+  "name": "MaziwaLog",
+  "short_name": "MaziwaLog",
+  "description": "Digital ledger for Kenyan dairy cooperatives - milk intake, agrovet credit, and M-Pesa payouts.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#D6DBDC",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Record intake",
+      "short_name": "Intake",
+      "url": "/app/intake",
+      "description": "Open the morning/evening weigh-in sheet."
+    },
+    {
+      "name": "Month-end statements",
+      "short_name": "Statements",
+      "url": "/app/statements",
+      "description": "Generate and print the payout statements."
+    }
+  ]
+}
