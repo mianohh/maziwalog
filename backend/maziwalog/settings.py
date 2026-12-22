@@ -131,7 +131,7 @@ WSGI_APPLICATION = "maziwalog.wsgi.application"
 
 
 ## MySQL only. The ORM runs against TiDB Cloud (MySQL-compatible) over the
-## TIDB_* connection string — there is no SQLite fallback, so a missing or
+## TIDB_* connection string - there is no SQLite fallback, so a missing or
 ## misconfigured connection fails fast at boot instead of quietly writing to
 ## a throwaway local file.
 _tidb_host = os.getenv("TIDB_HOST", "").strip()
@@ -150,8 +150,8 @@ def _tidb_ca_file() -> str:
     ``TIDB_SSL_CA_CERT`` is a filesystem path in local ``.env`` files, but on
     Render it is dashboard-managed and may hold a path from another machine,
     a blank value, or raw PEM text. Accept all three shapes; anything
-    unusable falls back to the bundled ISRG Root X1 — the root the TiDB
-    Cloud gateway certificate chains to — so a stale env value can never
+    unusable falls back to the bundled ISRG Root X1 - the root the TiDB
+    Cloud gateway certificate chains to - so a stale env value can never
     fail a deploy at the database connection.
     """
     raw = os.getenv("TIDB_SSL_CA_CERT", "").strip()
@@ -170,6 +170,20 @@ def _tidb_ca_file() -> str:
             os.replace(tmp, pem)
         return str(pem)
     return str(BASE_DIR / "certs" / "isrgrootx1.pem")
+def _tidb_ssl_options() -> dict:
+    """
+    TLS options for the MySQL connection.
+
+    Production TiDB always connects over TLS (``DB_SSL`` defaults to on). CI
+    and a plain local MySQL have no certificate to present, so they export
+    ``DB_SSL=false``; without that switch the bundled CA would make an
+    unencrypted test server refuse the connection outright.
+    """
+    if not env_bool("DB_SSL", True):
+        return {}
+    return {"ssl": {"ca": _tidb_ca_file()}}
+
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.mysql",
@@ -182,13 +196,19 @@ DATABASES = {
         ## Discards connections a restarted cluster has already dropped.
         "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {
-            "ssl": {
-                "ca": _tidb_ca_file(),
-            },
+            **_tidb_ssl_options(),
             "charset": "utf8mb4",
         },
     }
 }
+
+## TiDB speaks the MySQL protocol, and MySQL has no CHECK constraint: Django
+## reports every CheckConstraint we declare as W027 and then skips the DDL.
+## The constraints stay in the schema because they are correct for SQLite and
+## Postgres and they document what a row may hold; on TiDB the same rules are
+## enforced where requests land (serializers + services.py), so the warning is
+## expected rather than a bug we forgot about.
+SILENCED_SYSTEM_CHECKS = ["models.W027"]
 
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -311,18 +331,21 @@ REST_FRAMEWORK = {
     ],
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
     "PAGE_SIZE": 50,
-    ## Only the anonymous auth endpoints are throttled; STK status polling must
-    ## never be cut off mid-payment.
+    ## Only the anonymous auth endpoints are throttled by default; STK status
+    ## polling must never be cut off mid-payment. ``stk-push`` is scoped to
+    ## the caller (see StkPush): each call fires a live PIN prompt at a phone
+    ## number the caller supplies, so it needs a bound.
     "DEFAULT_THROTTLE_RATES": {
         "auth": "30/min",
         "auth-strict": "10/min",
+        "stk-push": "30/min",
     },
 }
 
 ## One cache for every gunicorn worker: LocMem is per-process, which would
 ## split the Daraja OAuth token, the STK poll cooldown and DRF's auth
 ## throttles across workers (each worker keeping its own copy). The database
-## backend shares TiDB — no extra service — and needs the cache table, which
+## backend shares TiDB (no extra service) and needs the cache table, which
 ## render.yaml's buildCommand creates via `manage.py createcachetable`.
 ## Set CACHE_BACKEND=locmem for a single-process dev server.
 CACHES = {
@@ -386,7 +409,7 @@ DARAJA_CALLBACK_URL = os.getenv(
 )
 ## The webhook is csrf_exempt by necessity; this secret stops an unauthenticated
 ## POST from faking a successful payment. DarajaClient appends it to the
-## callback URL on every STK push, and the endpoint *requires* it — with no
+## callback URL on every STK push, and the endpoint *requires* it - with no
 ## secret configured the webhook rejects everything (fail closed).
 DARAJA_CALLBACK_SECRET = os.getenv("DARAJA_CALLBACK_SECRET", "")
 
