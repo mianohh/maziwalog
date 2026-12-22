@@ -1,0 +1,53 @@
+[tool.ruff]
+# Python 3.13 to match render.yaml's PYTHON_VERSION.
+target-version = "py313"
+line-length = 88
+extend-exclude = [
+    "venv",
+    "staticfiles",
+    "spa",
+    # Migrations are generated; linting them mostly records history.
+    "migrations",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle errors
+    "W",   # pycodestyle warnings
+    "F",   # pyflakes (undefined names, unused imports)
+    "I",   # import sorting
+    "UP",  # pyupgrade
+    "B",   # bugbear (common footguns)
+    "C4",  # comprehension simplifications
+    "SIM", # simplifications
+    "RUF", # ruff's own checks
+]
+ignore = [
+    # Line length is the formatter's job. The house style keeps long strings,
+    # SQL fragments and explanatory comments intact rather than splitting them.
+    "E501",
+    # `permission_classes = [...]` / `allowed_roles = (...)` as class
+    # attributes is the idiomatic DRF shape, not a function-call default.
+    "B008",
+    # `permission_classes = [...]` as a class attribute is the idiomatic DRF
+    # shape (see B008 above); RUF012 would demand ClassVar annotations on
+    # every view, and Django/DRF never mutate these at runtime.
+    "RUF012",
+    # Django's `save(update_fields=...)` and DRF's `Response(...)` are read
+    # more clearly on one line than wrapped.
+    "SIM105",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"myapp/tests/*" = ["C408"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["myapp", "maziwalog"]
+
+[tool.coverage.run]
+source = ["myapp"]
+omit = ["*/migrations/*", "*/tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
