@@ -26,9 +26,17 @@ ALL_MEMBER_ROLES = (
     Membership.Role.FARMER,
 )
 
-## Roles a visitor may claim for themselves at signup. Manager and cooler
-## super admin are granted by staff / a superuser only.
-SELF_SERVE_ROLES = (Membership.Role.FARMER, Membership.Role.CLERK)
+## The one role a visitor may claim for themselves at signup.
+##
+## Deliberately FARMER only. Both signup screens say the same thing
+## ("a manager can approve clerk access when needed"), and ApproveClerk is
+## how a clerk is actually made. Allowing CLERK here would let anyone on the
+## internet enumerate the active coolers (GET /auth/registration-options/ is
+## anonymous) and join any of them as a clerk, which unlocks the member
+## register including national IDs, the whole agrovet credit ledger and every
+## payment phone number. Manager and cooler super admin are granted by staff
+## or a superuser only.
+SELF_SERVE_ROLES = (Membership.Role.FARMER,)
 
 MEMBER_ROLES = {
     Membership.Role.MANAGER,
