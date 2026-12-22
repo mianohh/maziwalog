@@ -75,11 +75,34 @@ class AuthTests(ApiTestCase):
             "email": "manager@example.com",
             "password": "a-perfectly-fine-passphrase",
             "password_confirmation": "a-perfectly-fine-passphrase",
-            "account_type": "CLERK",
+            "account_type": "FARMER",
             "cooler_id": self.cooler.id,
+            "phone_number": "0712345678",
         }
         response = self.anon().post("/api/v1/auth/register/", payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_register_rejects_clerk_self_signup(self):
+        ## Self-service signup is farmer-only: a clerk is granted by a manager
+        ## through /auth/approve-clerk/. Without this the anonymous register
+        ## endpoint would let anyone join any active cooler as a clerk and
+        ## read its member register, credit ledger and payment numbers.
+        response = self.anon().post(
+            "/api/v1/auth/register/",
+            {
+                "full_name": "Crafty Clerk",
+                "email": "crafty@example.com",
+                "password": "a-perfectly-fine-passphrase",
+                "password_confirmation": "a-perfectly-fine-passphrase",
+                "account_type": "CLERK",
+                "cooler_id": self.cooler.id,
+                "phone_number": "0712345678",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("account_type", response.data)
+        self.assertFalse(User.objects.filter(email="crafty@example.com").exists())
 
     def test_register_enforces_password_validators(self):
         payload = {
@@ -87,12 +110,25 @@ class AuthTests(ApiTestCase):
             "email": "weak@example.com",
             "password": "12345678",
             "password_confirmation": "12345678",
-            "account_type": "CLERK",
+            "account_type": "FARMER",
             "cooler_id": self.cooler.id,
+            "phone_number": "0712345678",
         }
         response = self.anon().post("/api/v1/auth/register/", payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("password", response.data)
+
+    def test_workspace_setup_rejects_clerk_self_signup(self):
+        ## The Google hand-off path has the same exposure as /register/: an
+        ## authenticated newcomer must not be able to claim a staff role in a
+        ## cooler they simply chose from a list.
+        response = self.client_for(self.farmer_user).post(
+            "/api/v1/auth/workspace-setup/",
+            {"cooler_id": self.cooler.id, "account_type": "CLERK"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("account_type", response.data)
 
     def test_registration_options_lists_active_coolers(self):
         response = self.anon().get("/api/v1/auth/registration-options/")

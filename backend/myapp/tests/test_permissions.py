@@ -9,7 +9,7 @@ from .base import ApiTestCase
 
 
 class RoleMatrixTests(ApiTestCase):
-    ## Statements — manager-level only (SPA: /app/statements is MANAGER_ROLES).
+    ## Statements - manager-level only (SPA: /app/statements is MANAGER_ROLES).
 
     def test_clerk_cannot_list_statements(self):
         response = self.client_for(self.clerk).get("/api/v1/statements/")
@@ -28,7 +28,7 @@ class RoleMatrixTests(ApiTestCase):
         response = self.client_for(admin).get("/api/v1/statements/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    ## Payments — staff history, but STK push is open to every member.
+    ## Payments - staff history, but STK push is open to every member.
 
     def test_farmer_cannot_list_payments(self):
         response = self.client_for(self.farmer_user).get("/api/v1/payments/")
@@ -78,7 +78,7 @@ class RoleMatrixTests(ApiTestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
 
-    ## Rates — writing is manager-level (SPA: /app/settings is MANAGER_ROLES).
+    ## Rates - writing is manager-level (SPA: /app/settings is MANAGER_ROLES).
 
     def test_clerk_cannot_change_rate(self):
         response = self.client_for(self.clerk).post(
@@ -96,7 +96,7 @@ class RoleMatrixTests(ApiTestCase):
         response = self.client_for(self.farmer_user).get("/api/v1/cooler/rates/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
-    ## Intake — clerk and manager record deliveries; farmers do not.
+    ## Intake - clerk and manager record deliveries; farmers do not.
 
     def test_clerk_can_record_intake(self):
         response = self.client_for(self.clerk).post(
@@ -161,7 +161,7 @@ class RoleMatrixTests(ApiTestCase):
             ).exists()
         )
 
-    ## Approve clerk — manager-level.
+    ## Approve clerk - manager-level.
 
     def test_manager_can_approve_clerk(self):
         response = self.client_for(self.manager).post(
@@ -177,6 +177,40 @@ class RoleMatrixTests(ApiTestCase):
             "/api/v1/auth/approve-clerk/", {"email": "farmer@example.com"}, format="json"
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_approve_clerk_cannot_demote_a_manager(self):
+        ## Promotion only ever runs farmer -> clerk. Without that rule one
+        ## manager account could rewrite a MANAGER down to clerk and strip
+        ## the cooperative of its own administration in a single request.
+        response = self.client_for(self.manager).post(
+            "/api/v1/auth/approve-clerk/", {"email": "manager@example.com"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        membership = Membership.objects.get(user=self.manager, cooler=self.cooler)
+        self.assertEqual(membership.role, Membership.Role.MANAGER)
+
+    def test_approve_clerk_cannot_demote_a_cooler_admin(self):
+        admin = self._coolers_admin()
+        response = self.client_for(self.manager).post(
+            "/api/v1/auth/approve-clerk/", {"email": admin.email}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        membership = Membership.objects.get(user=admin, cooler=self.cooler)
+        self.assertEqual(membership.role, Membership.Role.COOLER_ADMIN)
+
+    def test_approve_clerk_twice_stays_a_clerk(self):
+        first = self.client_for(self.manager).post(
+            "/api/v1/auth/approve-clerk/", {"email": "farmer@example.com"}, format="json"
+        )
+        second = self.client_for(self.manager).post(
+            "/api/v1/auth/approve-clerk/", {"email": "farmer@example.com"}, format="json"
+        )
+        self.assertEqual(first.status_code, status.HTTP_200_OK)
+        ## Re-approving is a no-op rather than an error, so a double click on
+        ## the same member does not read as a failure.
+        self.assertEqual(second.status_code, status.HTTP_200_OK)
+        membership = Membership.objects.get(user=self.farmer_user, cooler=self.cooler)
+        self.assertEqual(membership.role, Membership.Role.CLERK)
 
     ## Cross-tenant isolation.
 

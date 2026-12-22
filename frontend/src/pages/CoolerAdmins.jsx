@@ -86,7 +86,7 @@ export default function CoolerAdmins() {
       <PageHeader
         eyebrow="Superuser"
         title="Cooler admins"
-        description="A cooler super admin manages one cooperative only. Grants are issued here by a superuser — nothing in the signup flow can create one."
+        description="A cooler super admin manages one cooperative only. Grants are issued here by a superuser - nothing in the signup flow can create one."
       />
       {mutationError && (
         <ErrorState

@@ -18,7 +18,7 @@ from .base import _require_cooler
 
 
 class FarmerPortal(APIView):
-    """GET /api/v1/farmer/portal/ — self-service milk / credit / statements."""
+    """GET /api/v1/farmer/portal/ - self-service milk / credit / statements."""
 
     permission_classes = [IsCoolerMember]
 
@@ -46,9 +46,17 @@ class FarmerPortal(APIView):
             )
         today = timezone.localdate()
         summary = services.farmer_summary(farmer, today.year, today.month)
-        intakes = MilkIntake.objects.filter(farmer=farmer)[:15]
-        credits = StoreCreditTransaction.objects.filter(farmer=farmer)[:15]
-        statements = MonthlyStatement.objects.filter(farmer=farmer)[:12]
+        ## Each serializer walks `farmer`/`recorded_by` as related strings, so
+        ## without these joins the portal costs ~40 queries per page load.
+        intakes = MilkIntake.objects.filter(farmer=farmer).select_related(
+            "farmer", "recorded_by"
+        )[:15]
+        credits = StoreCreditTransaction.objects.filter(farmer=farmer).select_related(
+            "farmer", "recorded_by"
+        )[:15]
+        statements = MonthlyStatement.objects.filter(farmer=farmer).select_related(
+            "farmer"
+        )[:12]
         return Response(
             {
                 "farmer": {

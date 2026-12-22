@@ -101,7 +101,9 @@ export default function Payments() {
             <button className="button button-primary button-wide" type="submit" disabled={saving || !farmers.length}><ArrowUpRight size={16} />{saving ? "Sending request…" : "Send STK prompt"}</button>
             {!farmers.length && !farmersPending && <p className="form-help">Add an active farmer before requesting a payment.</p>}
           </form>
-          {currentPayment && <div className={`payment-status status-${currentPayment.status?.toLowerCase()}`}><span className="payment-status-icon"><Clock3 size={18} /></span><span><b>{currentPayment.status_display || currentPayment.status}</b><small>{currentPayment.mpesa_receipt_number || currentPayment.result_desc || currentPayment.checkout_request_id}</small></span><StatusPill value={currentPayment.status} /></div>}
+          {/* ## role="status" announces PENDING -> SUCCESS to a screen reader;
+              the status change is otherwise purely visual. */}
+          {currentPayment && <div className={`payment-status status-${currentPayment.status?.toLowerCase()}`} role="status"><span className="payment-status-icon"><Clock3 size={18} /></span><span><b>{currentPayment.status_display || currentPayment.status}</b><small>{currentPayment.mpesa_receipt_number || currentPayment.result_desc || currentPayment.checkout_request_id}</small></span><StatusPill value={currentPayment.status} /></div>}
         </Panel>
         <Panel title="Payment flow" description="A clear audit trail from request to confirmation">
           <div className="payment-flow">
@@ -115,7 +117,7 @@ export default function Payments() {
       </div>
       <Panel title="Recent payment requests" description="Latest M-Pesa transactions for this cooperative">
         {paymentsQuery.isPending ? <TableSkeleton rows={6} columns={7} label="Loading payment history…" /> : payments.length ? (
-          <div className="table-scroll"><table className="data-table payments-table"><thead><tr><th>Farmer</th><th>Phone</th><th>Date</th><th>Receipt</th><th className="number">Amount</th><th>Status</th><th /></tr></thead><tbody>{payments.map((item) => <tr key={item.checkout_request_id}><td><b>{item.farmer_name || "Co-op account"}</b><small>{item.member_number || item.account_reference}</small></td><td>{item.phone_number}</td><td>{new Date(item.created_at).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</td><td>{item.mpesa_receipt_number || "—"}</td><td className="number amount-cell">{formatKES(item.amount_kes)}</td><td><StatusPill value={item.status} /></td><td>{item.status === "SUCCESS" && <button className="button button-outline button-small" onClick={() => setReceipt(item)}>Print</button>}</td></tr>)}</tbody></table></div>
+          <div className="table-scroll"><table className="data-table payments-table"><thead><tr><th>Farmer</th><th>Phone</th><th>Date</th><th>Receipt</th><th className="number">Amount</th><th>Status</th><th /></tr></thead><tbody>{payments.map((item) => <tr key={item.checkout_request_id}><td><b>{item.farmer_name || "Co-op account"}</b><small>{item.member_number || item.account_reference}</small></td><td>{item.phone_number}</td><td>{new Date(item.created_at).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</td><td>{item.mpesa_receipt_number || "-"}</td><td className="number amount-cell">{formatKES(item.amount_kes)}</td><td><StatusPill value={item.status} /></td><td>{item.status === "SUCCESS" && <button className="button button-outline button-small" onClick={() => setReceipt(item)}>Print</button>}</td></tr>)}</tbody></table></div>
         ) : <EmptyState title="No payment requests yet" description="Payment requests and M-Pesa receipts will appear here." />}
       </Panel>
     </div>

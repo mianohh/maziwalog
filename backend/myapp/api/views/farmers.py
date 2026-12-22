@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from ... import services
 from ...models import Farmer
-from ..permissions import MANAGER_CLERK, IsWriteRole
+from ..permissions import MANAGER_CLERK, HasRole
 from ..serializers import FarmerCreateSerializer, FarmerSerializer
 from .base import _require_cooler
 
@@ -21,12 +21,22 @@ class FarmerListCreate(APIView):
     POST /api/v1/farmers/
     """
 
-    permission_classes = [IsWriteRole]
+    ## Deliberately NOT ``IsWriteRole``: its SAFE_METHODS bypass would let a
+    ## FARMER pull the whole register - every member's phone number and
+    ## national ID - which is exactly what the SPA hides from them. The
+    ## Members screen and the staff-only pickers are the only consumers.
+    permission_classes = [HasRole]
     allowed_roles = MANAGER_CLERK
 
     def get(self, request):
         cooler = _require_cooler(request)
-        qs = Farmer.objects.filter(cooler=cooler).order_by("full_name")
+        ## FarmerSerializer renders `cooler.name`, so join it up front or every
+        ## row in the directory costs its own query.
+        qs = (
+            Farmer.objects.filter(cooler=cooler)
+            .select_related("cooler")
+            .order_by("full_name")
+        )
         search = (request.query_params.get("search") or "").strip()
         if search:
             qs = qs.filter(
