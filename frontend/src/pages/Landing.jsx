@@ -29,7 +29,7 @@ const FEATURES = [
   {
     Icon: Phone,
     title: "Daraja M-Pesa",
-    body: "STK Push repayment, real-time status polling, and idempotent receipt capture — via the co-op's own Till/Paybill.",
+    body: "STK Push repayment, real-time status polling, and idempotent receipt capture - via the co-op's own Till/Paybill.",
   },
   {
     Icon: FileText,
@@ -65,7 +65,7 @@ const TRUST_ITEMS = [
   {
     Icon: Shield,
     title: "Non-custodial payments",
-    body: "Funds settle via the co-op's own Till/Paybill — MaziwaLog never holds money.",
+    body: "Funds settle via the co-op's own Till/Paybill - MaziwaLog never holds money.",
   },
   {
     Icon: Sun,
@@ -75,13 +75,13 @@ const TRUST_ITEMS = [
   {
     Icon: Users,
     title: "Role-based access",
-    body: "Manager, Clerk, and Farmer views separated cleanly — each person sees exactly what they need.",
+    body: "Manager, Clerk, and Farmer views separated cleanly - each person sees exactly what they need.",
   },
 ];
 
 const CHECKLIST = [
   "One cooler workspace can never see another's data.",
-  "Non-custodial — funds flow via the co-op's own Till/Paybill.",
+  "Non-custodial - funds flow via the co-op's own Till/Paybill.",
   "High-contrast tables legible under bright collection-yard light.",
   "Numpad-friendly intake and large touch targets for field clerks.",
 ];
@@ -127,7 +127,7 @@ export default function Landing() {
         </div>
       </nav>
 
-      {/* ## HERO — full-width photo, centered copy */}
+      {/* ## HERO - full-width photo, centered copy */}
       <header className="lp-hero">
         <div className="lp-hero-inner">
           <div className="lp-eyebrow-pill">Kenyan Dairy Cooperatives</div>
@@ -136,7 +136,7 @@ export default function Landing() {
           </h1>
           <p className="lp-hero-lead">
             MaziwaLog replaces paper ledgers with a single accountable record for
-            milk intake, agrovet store credit, and M-Pesa reconciliation — built
+            milk intake, agrovet store credit, and M-Pesa reconciliation - built
             for Kenyan dairy coolers.
           </p>
           <div className="lp-hero-actions">
@@ -208,7 +208,7 @@ export default function Landing() {
               <p className="lp-about-para">
                 MaziwaLog disciplines the administration of Kenyan dairy cooler
                 banking, giving the Chairperson, Treasurer, Secretary, and every
-                registered farmer a shared, tamper-resistant financial record —
+                registered farmer a shared, tamper-resistant financial record,
                 accessible from any device.
               </p>
               <ul className="lp-checklist">

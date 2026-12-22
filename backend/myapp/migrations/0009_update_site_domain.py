@@ -3,7 +3,7 @@ from django.db import migrations
 
 ## The domain the app moved to. 0002 seeded the old Render hostname, and
 ## every allauth link (password reset, Google OAuth redirect) is built from
-## Site.domain — so the row must follow the move.
+## Site.domain - so the row must follow the move.
 OLD_DOMAIN = "maziwalog.onrender.com"
 NEW_DOMAIN = "maziwalog.tech"
 NAME = "MaziwaLog"

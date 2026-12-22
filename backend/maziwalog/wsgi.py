@@ -1,4 +1,4 @@
-"""WSGI entry point — exposes ``application``."""
+"""WSGI entry point - exposes ``application``."""
 
 import os
 

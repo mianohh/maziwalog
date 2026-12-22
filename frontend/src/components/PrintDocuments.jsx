@@ -58,7 +58,7 @@ function printDocument(name) {
 }
 
 function documentDate(value) {
-  if (!value) return "—";
+  if (!value) return "-";
   const date = new Date(`${String(value).slice(0, 10)}T00:00:00`);
   return new Intl.DateTimeFormat("en-GB", {
     day: "2-digit",
@@ -68,7 +68,7 @@ function documentDate(value) {
 }
 
 function documentTime(value) {
-  if (!value) return "—";
+  if (!value) return "-";
   return new Intl.DateTimeFormat("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
@@ -79,7 +79,7 @@ function documentTime(value) {
 function paperPhone(value) {
   const digits = String(value || "").replace(/\D/g, "");
   const match = digits.match(/^254(\d{3})(\d{3})(\d{3})$/);
-  return match ? `254 ${match[1]} ${match[2]} ${match[3]}` : value || "—";
+  return match ? `254 ${match[1]} ${match[2]} ${match[3]}` : value || "-";
 }
 
 function serialPrefix(cooler) {
@@ -135,7 +135,7 @@ function CanSlip({ record, cooler, copy, reprint }) {
         <tbody>
           <tr><th>Accepted</th><td>{formatLitres(record.accepted_litres)}</td></tr>
           <tr><th>Rejected</th><td>{formatLitres(record.rejected_litres)}</td></tr>
-          {rejected > 0 && <tr><th>Reason</th><td>{record.rejection_reason || "—"}</td></tr>}
+          {rejected > 0 && <tr><th>Reason</th><td>{record.rejection_reason || "-"}</td></tr>}
         </tbody>
       </table>
       <p className="paper-quality">{rejected > 0 ? "Quality check failed" : "Quality check passed"}</p>
@@ -192,7 +192,7 @@ function TillAcknowledgement({ record, cooler, reprint }) {
       <dl className="paper-details">
         <dt>Phone</dt><dd>{paperPhone(record.phone_number)}</dd>
         <dt>Account reference</dt><dd>{record.member_number || record.account_reference}</dd>
-        <dt>M-Pesa receipt</dt><dd className="receipt-code">{record.mpesa_receipt_number || "—"}</dd>
+        <dt>M-Pesa receipt</dt><dd className="receipt-code">{record.mpesa_receipt_number || "-"}</dd>
         <dt>Result</dt><dd>Accepted</dd>
         <dt>Time</dt><dd>{new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(record.updated_at || record.created_at))}</dd>
       </dl>
@@ -264,7 +264,7 @@ export function StatementPaperPreview({
   const serial = `${serialPrefix(cooler)}-ST-${statement.year}-${String(statement.month).padStart(2, "0")}-${statement.member_number.replace(/\D/g, "")}`;
   const carriedBalance = statement.shop_balance_after_kes;
   const statusText = statement.payout_status === "PAID"
-    ? `Paid from till ${cooler?.till_or_paybill || "—"}. Receipt ${statement.coop_mpesa_payout_receipt || "—"}.`
+    ? `Paid from till ${cooler?.till_or_paybill || "-"}. Receipt ${statement.coop_mpesa_payout_receipt || "-"}.`
     : statement.payout_status === "DEBT_CARRYOVER"
       ? "No cash payout. The remaining shop balance carries forward."
       : "Not yet paid. The cooler pays from its own till. Write the M-Pesa receipt on the office copy when it is sent.";
@@ -311,8 +311,8 @@ export function StatementPaperPreview({
             {days.map((day) => (
               <tr key={day.date}>
                 <td>{documentDate(day.date)}</td>
-                <td className="paper-number">{day.morning == null ? "—" : formatLitres(day.morning)}</td>
-                <td className="paper-number">{day.evening == null ? "—" : formatLitres(day.evening)}</td>
+                <td className="paper-number">{day.morning == null ? "-" : formatLitres(day.morning)}</td>
+                <td className="paper-number">{day.evening == null ? "-" : formatLitres(day.evening)}</td>
                 <td className="paper-number">{formatLitres(day.rejected)}</td>
               </tr>
             ))}
@@ -334,6 +334,12 @@ export function StatementPaperPreview({
           <dl>
             <dt>Accepted litres</dt><dd>{formatLitres(statement.total_accepted_litres)}</dd>
             <dt>Gross milk</dt><dd>{formatKES(statement.gross_earnings_kes)}</dd>
+            {Number(statement.carried_forward_kes) !== 0 && (
+              <>
+                <dt>Brought forward from earlier months</dt>
+                <dd>{formatKES(statement.carried_forward_kes)}</dd>
+              </>
+            )}
             <dt>Shop balance deducted</dt><dd>{formatKES(statement.store_credit_deducted_kes)}</dd>
             <dt className="statement-net-label">Net payout</dt><dd className="statement-net">{formatKES(statement.net_payout_kes)}</dd>
           </dl>

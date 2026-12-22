@@ -1,0 +1,29 @@
+# EditorConfig - https://editorconfig.org
+# Keeps indentation, line endings and trailing whitespace consistent across
+# editors without depending on any one tool's defaults.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{js,jsx,ts,tsx,css,scss,html,json,yml,yaml}]
+indent_size = 2
+
+[*.md]
+# Markdown uses two trailing spaces for a hard line break.
+trim_trailing_whitespace = false
+
+[Makefile]
+indent_style = tab
+
+[*.py]
+# ruff/black format to 88 columns; keep the editor in step with them.
+max_line_length = 88
+
+[*.{js,jsx,ts,tsx}]
+max_line_length = 100

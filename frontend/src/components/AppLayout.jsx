@@ -13,7 +13,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/useAuth";
 import { canManage, isFarmer, isSuperUser } from "../auth/roles";
@@ -56,6 +56,32 @@ export default function AppLayout() {
 
   const { workspaces, cooler: activeWorkspace } = useActiveCooler();
   const canSwitchWorkspace = user.is_staff || workspaces.length > 1;
+
+  // ## Six <nav> landmarks share one label pattern; each needs its own
+  // ## accessible name so a screen reader can tell "Operations" from
+  // ## "Payments" when jumping between landmarks.
+  const navLabels = {
+    account: "My Account navigation",
+    operations: "Operations navigation",
+    finance: "Finance navigation",
+    payments: "Payments navigation",
+    settings: "Settings navigation",
+    administration: "Administration navigation",
+  };
+
+  // ## Move focus to the panel after a route change, otherwise it stays on
+  // ## the link that just unmounted and the next Tab starts from the top of
+  // ## the document. The first render is skipped so a cold load still starts
+  // ## at the top of the page.
+  const mainRef = useRef(null);
+  const firstRenderRef = useRef(true);
+  useEffect(() => {
+    if (firstRenderRef.current) {
+      firstRenderRef.current = false;
+      return;
+    }
+    mainRef.current?.focus({ preventScroll: true });
+  }, [location.pathname]);
 
   const showFarmerNav    = isFarmer(user);
   const showManagerItems = canManage(user);
@@ -116,7 +142,11 @@ export default function AppLayout() {
       )}
 
       {/* ## Sidebar */}
-      <aside className={`sidebar${mobileOpen ? " sidebar-open" : ""}`} aria-label="Primary navigation">
+      <aside
+        id="workspace-sidebar"
+        className={`sidebar${mobileOpen ? " sidebar-open" : ""}`}
+        aria-label="Primary navigation"
+      >
         <div className="sidebar-brand">
           <NavLink to="/" onClick={close} aria-label="MaziwaLog home">
             <BrandLockup
@@ -136,7 +166,7 @@ export default function AppLayout() {
         {showFarmerNav ? (
           <>
             <div className="sidebar-label">My Account</div>
-            <nav className="sidebar-nav">
+            <nav className="sidebar-nav" aria-label={navLabels.account}>
               {farmerItems.map((item) => (
                 <SideNavItem key={item.to} {...item} onClick={close} />
               ))}
@@ -145,7 +175,7 @@ export default function AppLayout() {
         ) : (
           <>
             <div className="sidebar-label">Operations</div>
-            <nav className="sidebar-nav">
+            <nav className="sidebar-nav" aria-label={navLabels.operations}>
               {opsItems.map((item) => (
                 <SideNavItem key={item.to} {...item} onClick={close} />
               ))}
@@ -154,7 +184,7 @@ export default function AppLayout() {
             {financeItems.length > 0 && (
               <>
                 <div className="sidebar-label">Finance</div>
-                <nav className="sidebar-nav">
+                <nav className="sidebar-nav" aria-label={navLabels.finance}>
                   {financeItems.map((item) => (
                     <SideNavItem key={item.to} {...item} onClick={close} />
                   ))}
@@ -163,7 +193,7 @@ export default function AppLayout() {
             )}
 
             <div className="sidebar-label">Payments</div>
-            <nav className="sidebar-nav">
+            <nav className="sidebar-nav" aria-label={navLabels.payments}>
               {paymentItems.map((item) => (
                 <SideNavItem key={item.to} {...item} onClick={close} />
               ))}
@@ -172,7 +202,7 @@ export default function AppLayout() {
             {settingsItems.length > 0 && (
               <>
                 <div className="sidebar-label">Settings</div>
-                <nav className="sidebar-nav">
+                <nav className="sidebar-nav" aria-label={navLabels.settings}>
                   {settingsItems.map((item) => (
                     <SideNavItem key={item.to} {...item} onClick={close} />
                   ))}
@@ -183,7 +213,7 @@ export default function AppLayout() {
             {adminItems.length > 0 && (
               <>
                 <div className="sidebar-label">Administration</div>
-                <nav className="sidebar-nav">
+                <nav className="sidebar-nav" aria-label={navLabels.administration}>
                   {adminItems.map((item) => (
                     <SideNavItem key={item.to} {...item} onClick={close} />
                   ))}
@@ -221,6 +251,7 @@ export default function AppLayout() {
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation"
             aria-expanded={mobileOpen}
+            aria-controls="workspace-sidebar"
           >
             <Menu size={20} />
           </button>
@@ -271,7 +302,14 @@ export default function AppLayout() {
           </div>
         )}
 
-        <main className="workspace-content" key={user.active_cooler_id || "no-cooler"}>
+        {/* ## tabIndex=-1 makes the panel focusable by script (see the
+            route-change effect above) without adding it to the tab order. */}
+        <main
+          ref={mainRef}
+          tabIndex={-1}
+          className="workspace-content"
+          key={user.active_cooler_id || "no-cooler"}
+        >
           {!workspaces.length || !user.active_cooler_id ? (
             <section className="empty-workspace">
               <div className="empty-icon"><Users size={22} /></div>
