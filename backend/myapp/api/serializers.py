@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
+from .. import services
 from ..models import (
     Cooler,
     DailyMilkRate,
@@ -149,9 +150,15 @@ class IntakeCreateSerializer(serializers.Serializer):
     member_number = serializers.CharField(max_length=30)
     collection_date = serializers.DateField(required=False)
     session = serializers.ChoiceField(choices=MilkIntake.Session.choices)
-    accepted_litres = serializers.DecimalField(max_digits=8, decimal_places=2)
+    ## Non-negative at the API boundary: the database CheckConstraints say
+    ## the same thing, but TiDB (MySQL wire protocol) does not create them,
+    ## so this is where the rule actually holds.
+    accepted_litres = serializers.DecimalField(
+        max_digits=8, decimal_places=2, min_value=Decimal("0.00")
+    )
     rejected_litres = serializers.DecimalField(
-        max_digits=8, decimal_places=2, required=False, default=Decimal("0.00")
+        max_digits=8, decimal_places=2, required=False, default=Decimal("0.00"),
+        min_value=Decimal("0.00"),
     )
     rejection_reason = serializers.CharField(max_length=150, required=False, allow_blank=True)
 
@@ -168,6 +175,9 @@ class FarmerSummarySerializer(serializers.Serializer):
     gross_kes = serializers.DecimalField(max_digits=12, decimal_places=2)
     store_credit_kes = serializers.DecimalField(max_digits=12, decimal_places=2)
     debt_repaid_kes = serializers.DecimalField(max_digits=12, decimal_places=2)
+    ## Balance owed when this month opened; negative means the farmer had
+    ## overpaid and the surplus offsets this month's credit.
+    carried_forward_kes = serializers.DecimalField(max_digits=12, decimal_places=2)
     unpaid_credit_kes = serializers.DecimalField(max_digits=12, decimal_places=2)
     net_kes = serializers.DecimalField(max_digits=12, decimal_places=2)
 
@@ -219,6 +229,7 @@ class StatementListSerializer(serializers.ModelSerializer):
             "total_accepted_litres",
             "applied_rate_kes",
             "gross_earnings_kes",
+            "carried_forward_kes",
             "store_credit_deducted_kes",
             "net_payout_kes",
             "payout_status",
@@ -250,6 +261,7 @@ class StatementDetailSerializer(serializers.ModelSerializer):
             "total_accepted_litres",
             "applied_rate_kes",
             "gross_earnings_kes",
+            "carried_forward_kes",
             "store_credit_deducted_kes",
             "net_payout_kes",
             "payout_status",
@@ -278,7 +290,11 @@ class StatementDetailSerializer(serializers.ModelSerializer):
         return StoreCreditSerializer(qs, many=True).data
 
     def get_shop_balance_after_kes(self, obj):
-        return obj.store_credit_deducted_kes
+        ## Printed as "still on the shop book after this milk", so it must be
+        ## what is left over, not what was withheld: normally zero, and the
+        ## part of the debt this month's payout could not cover when the shop
+        ## book is bigger than the milk.
+        return services.statement_closing_balance(obj)
 
 
 class DailyMilkRateSerializer(serializers.ModelSerializer):
@@ -359,8 +375,8 @@ class PaymentStatusSerializer(serializers.ModelSerializer):
 class RegisterSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=150)
     email = serializers.EmailField()
-    ## Self-service signup may only claim a farmer or clerk role. Managers and
-    ## cooler super admins are granted by staff through the API below.
+    ## Self-service signup may only claim the farmer role: a clerk is granted
+    ## by a manager through ApproveClerk below, never claimed at signup.
     account_type = serializers.ChoiceField(choices=SELF_SERVE_ROLES)
     cooler_id = serializers.IntegerField()
     phone_number = serializers.CharField(max_length=15, required=False, allow_blank=True)

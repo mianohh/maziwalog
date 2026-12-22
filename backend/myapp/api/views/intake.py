@@ -1,5 +1,6 @@
 """Milk intake ledger: listing the day's sheet and recording deliveries."""
 
+from datetime import date
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -29,7 +30,17 @@ class IntakeListCreate(APIView):
         )
         collection_date = request.query_params.get("date")
         if collection_date:
-            qs = qs.filter(collection_date=collection_date)
+            ## Parse explicitly: handing a raw string to the ORM makes
+            ## DateField.to_python raise an uncaught ValidationError, so
+            ## `?date=garbage` was a 500 rather than a 400.
+            try:
+                parsed_date = date.fromisoformat(collection_date)
+            except ValueError:
+                return Response(
+                    {"date": ["Use the YYYY-MM-DD format."]},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            qs = qs.filter(collection_date=parsed_date)
         session = request.query_params.get("session")
         if session:
             qs = qs.filter(session=session)

@@ -91,7 +91,7 @@ def home(request):
     The site root: same-origin build, or a separate dev server.
 
     When ``FRONTEND_ORIGIN`` names a *different* host (the local Vite server
-    at localhost:5173), redirect there — that keeps local development on the
+    at localhost:5173), redirect there - that keeps local development on the
     hot-reloading dev server. On maziwalog.tech the host matches, so the
     request falls through to the built SPA instead of looping a redirect.
     """
@@ -108,7 +108,7 @@ def _callback_secret_ok(request) -> bool:
 
     Daraja only lets us place the secret in the callback *query string*
     (``DARAJA_CALLBACK_URL`` carries it; see ``DarajaClient``), so that is
-    the primary channel — an ``X-Callback-Secret`` header is accepted too
+    the primary channel - an ``X-Callback-Secret`` header is accepted too
     for internal callers. Fail closed: with no secret configured the
     endpoint rejects everything rather than accepting forged payments.
     """
@@ -129,7 +129,7 @@ def _await_recorded_transaction(checkout_id: str):
     A callback can beat our own UPDATE of the CheckoutRequestID by a few
     hundred milliseconds; re-read rather than ACKing a payment we never
     recorded. The retry loop deliberately runs *before* any row lock is
-    taken — sleeping while holding ``select_for_update`` would block the
+    taken - sleeping while holding ``select_for_update`` would block the
     very UPDATE we are waiting for.
     """
     for attempt in range(CALLBACK_LOOKUP_ATTEMPTS):
@@ -144,7 +144,15 @@ def _await_recorded_transaction(checkout_id: str):
 @csrf_exempt
 @require_POST
 def daraja_callback(request):
-    """Idempotent webhook. Always ACK a valid post so Safaricom stops retrying."""
+    """
+    Idempotent webhook: settle the row when we can, ask for a retry when we
+    cannot.
+
+    A 200 is only returned once the result is durably recorded. Answering
+    200 for a CheckoutRequestID we have not written yet would retire the
+    callback while the row is still PENDING, and a successful payment would
+    be lost with nothing left to correct it.
+    """
     secret = getattr(settings, "DARAJA_CALLBACK_SECRET", "")
     if not secret:
         ## Fail closed: an unauthenticated POST must never mark a payment paid.
@@ -172,10 +180,26 @@ def daraja_callback(request):
 
     txn = _await_recorded_transaction(checkout_id)
     if txn is None:
-        logger.warning(
-            "Daraja callback for unknown CheckoutRequestID %s", checkout_id
+        ## The row is not written yet: our UPDATE swapping in Daraja's real
+        ## CheckoutRequestID may still be in flight, or this is a callback we
+        ## never asked for. Stash it so the swap can apply it, and answer 503
+        ## so Safaricom retries and finds the row on the next attempt.
+        services.remember_orphaned_result(
+            checkout_id=checkout_id,
+            result_code=result_code,
+            result_desc=result_desc,
+            payload=payload,
         )
-        return JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
+        logger.warning(
+            "Daraja callback for unknown CheckoutRequestID %s; stashed and "
+            "asking Safaricom to retry",
+            checkout_id,
+        )
+        return JsonResponse(
+            {"ResultCode": 1, "ResultDesc": "Not recorded yet, retry"},
+            status=503,
+            headers={"Retry-After": "5"},
+        )
 
     try:
         with transaction.atomic():
