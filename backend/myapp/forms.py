@@ -67,12 +67,15 @@ class MembershipSetupForm(forms.Form):
         if account_type == "FARMER" and not phone:
             self.add_error("phone_number", "A phone number is required for farmers.")
         cooler = cleaned.get("cooler")
-        if self.user is not None and cooler is not None:
-            if Membership.objects.filter(user=self.user, cooler=cooler).exists():
-                self.add_error(
-                    "cooler",
-                    "You already belong to this cooler workspace.",
-                )
+        if (
+            self.user is not None
+            and cooler is not None
+            and Membership.objects.filter(user=self.user, cooler=cooler).exists()
+        ):
+            self.add_error(
+                "cooler",
+                "You already belong to this cooler workspace.",
+            )
         return cleaned
 
     def attach(self, user, request=None):

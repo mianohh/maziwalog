@@ -1,4 +1,4 @@
-"""ASGI entry point — exposes ``application``."""
+"""ASGI entry point - exposes ``application``."""
 
 import os
 

@@ -128,7 +128,7 @@ export default function Farmers() {
                     <tr key={farmer.id}>
                       <td><div className="person-cell"><span><b>{farmer.full_name}</b><small>{farmer.member_number}</small></span></div></td>
                       <td>{farmer.phone_number}</td>
-                      <td>{farmer.created_at ? new Date(farmer.created_at).toLocaleDateString("en-KE", { month: "short", year: "numeric" }) : "—"}</td>
+                      <td>{farmer.created_at ? new Date(farmer.created_at).toLocaleDateString("en-KE", { month: "short", year: "numeric" }) : "-"}</td>
                       <td><StatusPill value={farmer.is_active ? "Active" : "Inactive"} /></td>
                     </tr>
                   ))}</tbody>

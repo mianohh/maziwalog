@@ -47,7 +47,8 @@ def render_statement_pdf(statement) -> bytes:
     if statement.coop_mpesa_payout_receipt:
         identity.append(["Co-op M-Pesa receipt", statement.coop_mpesa_payout_receipt])
 
-    money = lambda v: f"KES {v:,.2f}"
+    def money(value):
+        return f"KES {value:,.2f}"
 
     ledger = [
         ["Accepted litres", f"{statement.total_accepted_litres:,.2f} L"],
